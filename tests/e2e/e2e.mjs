@@ -153,7 +153,10 @@ async function answer(page, { wrong = false } = {}) {
     const truth = isRight(key, claim);
     assert.notEqual(truth, null, `${key}: can judge the claim "${claim}"`);
     const sayRight = wrong ? !truth : truth;
-    await page.getByRole('button', { name: sayRight ? '✓ Right' : '✗ Wrong' }).click();
+    await page.getByRole('button', { name: sayRight ? 'Yes, that’s right' : 'No, that’s wrong' }).click();
+    const fb = await page.locator('.feedback').innerText();
+    const rl = rightLabels(key);
+    if (rl) assert.ok(rl.some((l) => fb.includes(l)), `${key}: feedback names the real answer (${fb})`);
     await page.locator(wrong ? '.fb-wrong' : '.fb-right').waitFor();
   } else if (kind === 'flip') {
     await page.getByRole('button', { name: 'Show answer' }).click();

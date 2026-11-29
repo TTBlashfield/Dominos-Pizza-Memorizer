@@ -295,27 +295,43 @@ function renderType(q, ctx) {
 function renderTf(q, ctx) {
   const feedback = el('div', { class: 'fb-slot', 'aria-live': 'polite' });
   let answered = false;
-  const pick = (saysRight, btn) => {
+  const pick = (saysYes, btn) => {
     if (answered) return;
     answered = true;
-    const ok = saysRight === q.claimTrue;
+    const ok = saysYes === q.claimTrue;
     yes.disabled = true;
     no.disabled = true;
     btn.classList.add(ok ? 'opt-right' : 'opt-wrong');
     claim.classList.add(q.claimTrue ? 'claim-true' : 'claim-false');
-    feedback.append(feedbackNode(ok, q.claimTrue ? null : q.answer, q.notes, q.flags, q.claimTrue ? 'Yes, that one’s right' : null));
+    feedback.append(tfFeedback(q, ok));
     ctx.done(ok);
     ctx.footer.append(ctx.nextButton());
     if (ok && !q.notes.length && !q.flags.length && !ctx.isLast()) ctx.autoNext();
   };
-  const yes = el('button', { type: 'button', class: 'opt tf-btn', onclick: () => pick(true, yes) }, '✓ Right');
-  const no = el('button', { type: 'button', class: 'opt tf-btn', onclick: () => pick(false, no) }, '✗ Wrong');
+  const yes = el('button', { type: 'button', class: 'opt tf-btn', 'aria-label': 'Yes, that’s right', onclick: () => pick(true, yes) }, '✓ Yes');
+  const no = el('button', { type: 'button', class: 'opt tf-btn', 'aria-label': 'No, that’s wrong', onclick: () => pick(false, no) }, '✗ No');
   const claim = el('div', { class: `claim${q.mono ? ' mono' : ''}`, text: q.claim });
   return [
     el('div', { class: 'q-top' }, contextLine(ctx.data, q.context), quoteNode(q), subjectNode(q), el('p', { class: 'ask', text: q.ask }), claim,
-      el('p', { class: 'muted', text: 'Is that right?' }), feedback),
+      el('p', { class: 'tf-ask', text: 'Is that right?' }), feedback),
     el('div', { class: 'options options-grid' }, yes, no),
   ];
+}
+
+/** Always say what the real answer is, whichever way it went. */
+function tfFeedback(q, ok) {
+  let head;
+  if (q.claimTrue) {
+    head = ok
+      ? [el('span', { text: 'Right, it is ' }), el('strong', { class: 'fb-answer', text: q.answer })]
+      : [el('span', { text: 'It was right: ' }), el('strong', { class: 'fb-answer', text: q.answer })];
+  } else {
+    head = [el('span', { text: `${ok ? 'Right, it' : 'No, it'}’s not ${q.claim}. It’s ` }), el('strong', { class: 'fb-answer', text: q.answer })];
+  }
+  return el('div', { class: `feedback ${ok ? 'fb-right' : 'fb-wrong'}`, role: 'status' },
+    el('div', { class: 'fb-head' }, el('span', { class: 'fb-mark', 'aria-hidden': 'true', text: ok ? '✓' : '✗' }), head),
+    q.notes.map((n) => noteLine(n)),
+    q.flags.map((f) => flagBox(f)));
 }
 
 function renderFlip(q, ctx) {
