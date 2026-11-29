@@ -25,13 +25,13 @@ your progress. Push messages carry no build data either: your phone picks the qu
   sauce or cheese, extra cheese on top, something after the bake, each topping on more than one
   pizza (with per-slice counts for the size you pick, highest first) and toppings that are only
   on one pizza. Matching "Which of these have …?" questions are in Placement & rules.
-- **Modes**: Flashcards · Build it (tap the order, then the counts) · Per slice & counts ·
-  Codes (both ways) · Placement & rules (what goes on next, odd one out, placement both ways,
-  slices per size, drizzles before or after the bake, what goes on after the bake, extra
-  cheese, which sizes a range comes in, facts).
-- **Grams are off by default.** The drills are about per-slice counts (e.g. pepperoni per
-  slice), counts where the card has no per-slice figure (bacon slices, meatball pieces, drizzle
-  lines), order and placement. The **Grams** chip on Home brings gram amounts back.
+- **Modes**: Flashcards · Build it (tap the order, then the counts) · Counts & placement (how
+  many on the whole pizza, how many per slice, drizzle lines, and where they go) · Topping codes
+  (both ways) · Placement & rules (what goes on next, odd one out, slices per size, drizzles
+  before or after the bake, what goes on after the bake, extra cheese, which sizes a range comes
+  in, facts).
+- **Grams and pizza codes are off by default.** The **Also quiz** chips on Home turn on gram
+  amounts and pizza-code questions if you want them.
 - **Varied formats** so you can't just recognise the answer: each time a question comes up
   it may be multiple choice, typed on the number keypad, or "right or wrong?". Questions you
   know lean towards typing; new or missed ones lean towards multiple choice.

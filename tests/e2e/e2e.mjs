@@ -277,15 +277,15 @@ async function run() {
     log('filter chips remember choices');
 
     // Grams are off by default; the chip turns them on and the mode name follows.
-    await page.locator('.mode-portions .mode-title').getByText('Per slice & counts').waitFor();
+    await page.locator('.mode-portions .mode-title').getByText('Counts & placement').waitFor();
     const gramsChip = page.getByRole('button', { name: 'Grams', exact: true });
     assert.equal(await gramsChip.getAttribute('aria-pressed'), 'false', 'grams off by default');
     await gramsChip.click();
     await page.locator('.mode-portions .mode-title').getByText('Quick-fire portions').waitFor();
     await page.getByRole('button', { name: 'Grams', exact: true }).click();
-    await page.locator('.mode-portions .mode-title').getByText('Per slice & counts').waitFor();
+    await page.locator('.mode-portions .mode-title').getByText('Counts & placement').waitFor();
     await shot('03b-home-nograms');
-    log('grams off by default ("Per slice & counts"); the Grams chip switches them on and off');
+    log('grams off by default ("Counts & placement"); the Grams chip switches them on and off');
 
     // One round of every mode.
     await page.goto(`${srv.url}#/quiz/flash`);
@@ -309,7 +309,7 @@ async function run() {
     await page.locator('.quiz').waitFor();
     await shot('08-portions');
     seen = await playSession(page, { wrongFirst: true });
-    log(`Per slice & counts: ${seen.length} questions (${[...new Set(seen.map((k) => k.split(':')[0]))].join(', ')}), no grams, miss shown with the right answer`);
+    log(`Counts & placement: ${seen.length} questions (${[...new Set(seen.map((k) => k.split(':')[0]))].join(', ')}), no grams, miss shown with the right answer`);
 
     await page.goto(`${srv.url}#/quiz/codes`);
     seen = await playSession(page);

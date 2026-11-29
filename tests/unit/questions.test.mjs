@@ -6,7 +6,7 @@ import { seededRng } from '../../docs/js/util.js';
 import { fixture, clone } from './helpers.mjs';
 
 const data = validateBuilds(fixture()).data;
-const ALL = effectiveFilters(data, { showGrams: true });
+const ALL = effectiveFilters(data, { showGrams: true, quizPizzaCodes: true });
 const NO_GRAMS = effectiveFilters(data, {});
 const MC = { format: 'mc' };
 
@@ -189,10 +189,14 @@ test('grams are off by default: no gram questions, per slice first, counts other
   assert.ok(!keys.has('portion:T1:M:0'));
   assert.ok(!keys.has('portion:T1:M:1'));
   assert.ok(!keys.has('portion:T3:ONE:1'), 'the 52.5g cheese is not asked');
-  // Pepperoni has a per-slice figure: that's what's asked (in the per-slice drill), not the total.
+  // Pepperoni is counted: asked per slice AND on the whole pizza, both in "Counts & placement".
   assert.ok(keys.has('perslice:T1:M:2'));
-  assert.ok(!keys.has('portion:T1:M:2'));
+  assert.ok(keys.has('portion:T1:M:2'));
   assert.equal(items.find((i) => i.key === 'perslice:T1:M:2').mode, 'portions');
+  assert.equal(items.find((i) => i.key === 'portion:T1:M:2').mode, 'portions');
+  // Placement and drizzle lines live in the same drill.
+  assert.equal(items.find((i) => i.key === 'placement:T1').mode, 'portions');
+  assert.equal(items.find((i) => i.key === 'lines:T1:M:5').mode, 'portions');
   // A count with no per-slice figure is asked as a count.
   assert.ok(keys.has('portion:T3:ONE:2'), 'Cheeky Little pepperoni: 8 slices');
   // Drizzle lines, order, placement etc. are all still there.
@@ -204,9 +208,25 @@ test('grams are off by default: no gram questions, per slice first, counts other
   }
 });
 
-test('mode names follow the grams setting', () => {
-  assert.equal(modesFor(NO_GRAMS).find((m) => m.id === 'portions').title, 'Per slice & counts');
+test('mode names follow the settings', () => {
+  assert.equal(modesFor(NO_GRAMS).find((m) => m.id === 'portions').title, 'Counts & placement');
   assert.equal(modesFor(ALL).find((m) => m.id === 'portions').title, 'Quick-fire portions');
+  assert.equal(modesFor(NO_GRAMS).find((m) => m.id === 'codes').title, 'Topping codes');
+  assert.equal(modesFor(ALL).find((m) => m.id === 'codes').title, 'Codes');
+});
+
+test('pizza codes are not quizzed by default; topping codes are', () => {
+  assert.equal(NO_GRAMS.pizzaCodes, false);
+  const keys = buildItems(data, NO_GRAMS).map((i) => i.key);
+  assert.ok(!keys.some((k) => k.startsWith('code-pizza')));
+  assert.ok(keys.includes('code-topping:Zz') && keys.includes('code-topping-rev:Zz'));
+  assert.ok(buildItems(data, { ...NO_GRAMS, pizzaCodes: true }).some((i) => i.key === 'code-pizza:T1'));
+});
+
+test('whole-pizza count questions say so', () => {
+  const q = makeQuestion({ kind: 'portion', pizzaId: 'T1', size: 'M', layerIndex: 2 }, data, { format: 'mc' });
+  assert.equal(q.ask, 'How many on the whole pizza?');
+  assert.equal(q.answer, '16 slices');
 });
 
 test('countFor: per slice, else a count, else nothing (grams off)', () => {

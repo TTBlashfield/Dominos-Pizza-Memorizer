@@ -96,17 +96,16 @@ function filtersCard(data) {
         'aria-label': shortSizeName(data, s), onclick: () => toggle('sizes', s, sizes),
       }, sizeBadge(data, s), el('span', { class: 'chip-sz-name', text: shortSizeName(data, s) }))))),
     el('div', { class: 'filter-row' },
-      el('span', { class: 'filter-label', text: 'Amounts' }),
+      el('span', { class: 'filter-label', text: 'Also quiz' }),
       el('div', { class: 'chips' },
         el('button', {
           type: 'button', class: `chip${f.grams ? ' on' : ''}`, 'aria-pressed': String(f.grams),
-          onclick: () => {
-            updateSettings({ showGrams: !f.grams });
-            state.hooks.settingsChanged();
-            renderHome();
-          },
+          onclick: () => { updateSettings({ showGrams: !f.grams }); state.hooks.settingsChanged(); renderHome(); },
         }, 'Grams'),
-        el('span', { class: 'filter-hint', text: f.grams ? 'Asking grams too' : 'Per slice & counts only' }))));
+        el('button', {
+          type: 'button', class: `chip${f.pizzaCodes ? ' on' : ''}`, 'aria-pressed': String(f.pizzaCodes),
+          onclick: () => { updateSettings({ quizPizzaCodes: !f.pizzaCodes }); state.hooks.settingsChanged(); renderHome(); },
+        }, 'Pizza codes'))));
 }
 
 function installHint() {

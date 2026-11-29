@@ -31,7 +31,7 @@ export function renderQuiz(mode, pizzaId) {
     list = buildSession(items, progress, today);
   } else if (pizzaId) {
     const p = pizzaById(data, pizzaId);
-    list = shuffle(pizzaItems(data, pizzaId, mode, { grams: filters.grams }));
+    list = shuffle(pizzaItems(data, pizzaId, mode, { grams: filters.grams, pizzaCodes: filters.pizzaCodes }));
     exit = `#/pizza/${encodeURIComponent(pizzaId)}`;
     if (p) title = `${modeTitle(mode, filters)} · ${p.code}`;
   } else if (['flash', 'build', 'portions', 'codes', 'rules'].includes(mode)) {

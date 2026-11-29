@@ -18,15 +18,20 @@ export const MODES = [
   { id: 'rules', title: 'Placement & rules', blurb: 'Per slice, drizzles, facts' },
 ];
 
-/** Without grams the drills are about per-slice counts and placement, so the names change. */
+/** Without grams the drills are about counts (per pizza and per slice) and placement. */
 const NO_GRAMS = {
-  build: { blurb: 'Tap the order, then per-slice counts' },
-  portions: { title: 'Per slice & counts', blurb: 'How many per slice?' },
-  rules: { blurb: 'Placement, drizzles, facts' },
+  build: { blurb: 'Tap the order, then the counts' },
+  portions: { title: 'Counts & placement', blurb: 'How many, and where they go' },
+  rules: { blurb: 'Order, drizzles, what goes on what' },
 };
+const NO_PIZZA_CODES = { codes: { title: 'Topping codes', blurb: 'What each code means, both ways' } };
 
 export function modesFor(filters = {}) {
-  return MODES.map((m) => (filters.grams === false && NO_GRAMS[m.id] ? { ...m, ...NO_GRAMS[m.id] } : m));
+  return MODES.map((m) => ({
+    ...m,
+    ...(filters.grams === false ? NO_GRAMS[m.id] : null),
+    ...(filters.pizzaCodes === false ? NO_PIZZA_CODES[m.id] : null),
+  }));
 }
 
 export const modeTitle = (id, filters = {}) =>
@@ -52,8 +57,10 @@ export function effectiveFilters(data, saved = {}) {
   return {
     ranges: ranges.length ? ranges : allRanges,
     sizes: sizes.length ? sizes : allSizes,
-    // Gram amounts are off unless switched on (per-slice counts and placement matter most).
+    // Gram amounts are off unless switched on (counts and placement matter most).
     grams: saved.showGrams === true,
+    // Pizza codes aren't quizzed unless switched on (topping codes are what's needed).
+    pizzaCodes: saved.quizPizzaCodes === true,
   };
 }
 
@@ -81,6 +88,8 @@ export function buildItems(data, filters) {
   const items = [];
   const add = (it) => items.push(it);
   const withPlacement = data.pizzas.filter((p) => p.placement).length;
+  // Without grams, counts and placement are one drill ("Counts & placement").
+  const countsMode = filters.grams === false ? 'portions' : 'rules';
 
   for (const p of pizzas) {
     for (const s of p.sizes.filter((k) => sizes.has(k))) {
@@ -91,15 +100,14 @@ export function buildItems(data, filters) {
         if (filters.grams !== false) {
           add({ key: `portion:${p.id}:${s}:${i}`, mode: 'portions', kind: 'portion', pizzaId: p.id, size: s, layerIndex: i });
           if (perSlice) add({ key: `perslice:${p.id}:${s}:${i}`, mode: 'rules', kind: 'perslice', pizzaId: p.id, size: s, layerIndex: i });
-        } else if (perSlice) {
-          // No grams: per slice is the number to know.
-          add({ key: `perslice:${p.id}:${s}:${i}`, mode: 'portions', kind: 'perslice', pizzaId: p.id, size: s, layerIndex: i });
-        } else if (l.unit !== 'g') {
-          // No per-slice figure on the card, but it's a count (bacon slices, meatball pieces, lines).
-          add({ key: `portion:${p.id}:${s}:${i}`, mode: 'portions', kind: 'portion', pizzaId: p.id, size: s, layerIndex: i });
+        } else {
+          // No grams: counts. Per slice where the card gives it, and the whole-pizza count for
+          // anything counted (pepperoni slices, meatball pieces, drizzle lines).
+          if (perSlice) add({ key: `perslice:${p.id}:${s}:${i}`, mode: 'portions', kind: 'perslice', pizzaId: p.id, size: s, layerIndex: i });
+          if (l.unit !== 'g') add({ key: `portion:${p.id}:${s}:${i}`, mode: 'portions', kind: 'portion', pizzaId: p.id, size: s, layerIndex: i });
         }
         if (l.lines && isNum(l.lines[s])) {
-          add({ key: `lines:${p.id}:${s}:${i}`, mode: 'rules', kind: 'lines', pizzaId: p.id, size: s, layerIndex: i });
+          add({ key: `lines:${p.id}:${s}:${i}`, mode: countsMode, kind: 'lines', pizzaId: p.id, size: s, layerIndex: i });
         }
       });
     }
@@ -108,8 +116,8 @@ export function buildItems(data, filters) {
     });
     p.facts.forEach((f, i) => add({ key: `fact:${p.id}:${i}`, mode: 'rules', kind: 'fact', pizzaId: p.id, factIndex: i }));
     if (p.base) add({ key: `base:${p.id}`, mode: 'rules', kind: 'base', pizzaId: p.id });
-    if (p.placement) add({ key: `placement:${p.id}`, mode: 'rules', kind: 'placement', pizzaId: p.id });
-    if (p.placement && withPlacement >= 2) add({ key: `placement-which:${p.id}`, mode: 'rules', kind: 'placement-which', pizzaId: p.id });
+    if (p.placement) add({ key: `placement:${p.id}`, mode: countsMode, kind: 'placement', pizzaId: p.id });
+    if (p.placement && withPlacement >= 2) add({ key: `placement-which:${p.id}`, mode: countsMode, kind: 'placement-which', pizzaId: p.id });
     if (p.orderMatters) {
       const n = steps(p).length;
       for (let k = 1; k < n; k++) add({ key: `next:${p.id}:${k}`, mode: 'rules', kind: 'next', pizzaId: p.id, step: k });
@@ -117,7 +125,7 @@ export function buildItems(data, filters) {
     if (data.pizzas.length >= 2 && new Set(p.layers.map((l) => baseName(l.name))).size >= 3) {
       add({ key: `noton:${p.id}`, mode: 'rules', kind: 'noton', pizzaId: p.id });
     }
-    if (data.pizzas.length >= 2) {
+    if (data.pizzas.length >= 2 && filters.pizzaCodes !== false) {
       add({ key: `code-pizza:${p.id}`, mode: 'codes', kind: 'code-pizza', pizzaId: p.id });
       add({ key: `code-pizza-rev:${p.id}`, mode: 'codes', kind: 'code-pizza-rev', pizzaId: p.id });
     }
@@ -173,16 +181,16 @@ export function buildItems(data, filters) {
 }
 
 /** Items for one pizza (used by "Practise this pizza"), ignoring the size filter. */
-export function pizzaItems(data, pizzaId, mode, { grams = true } = {}) {
+export function pizzaItems(data, pizzaId, mode, { grams = true, pizzaCodes = true } = {}) {
   const p = pizzaById(data, pizzaId);
   if (!p) return [];
-  return buildItems(data, { ranges: [p.range], sizes: p.sizes, grams })
+  return buildItems(data, { ranges: [p.range], sizes: p.sizes, grams, pizzaCodes })
     .filter((it) => it.pizzaId === pizzaId && it.mode === mode);
 }
 
 // ---------- questions ----------
 
-const ASK = { g: 'How much?', slices: 'How many slices?', pieces: 'How many pieces?', lines: 'How many lines?' };
+const ASK = { g: 'How much?', slices: 'How many on the whole pizza?', pieces: 'How many on the whole pizza?', lines: 'How many lines?' };
 
 function sameTopping(a, b) {
   if (a.unit !== b.unit) return false;

@@ -75,7 +75,7 @@ test('notification text comes from the file and looks like the spec', () => {
   const it = { key: 'portion:T1:L:2', kind: 'portion', pizzaId: 'T1', size: 'L', layerIndex: 2, mode: 'portions' };
   const t = notificationText(it, makeQuestion(it, data, { format: 'mc' }), data);
   assert.equal(t.title, 'Large · Test Feast Supreme Deluxe');
-  assert.equal(t.body, 'Pepperoni: how many slices? Tap to answer');
+  assert.equal(t.body, 'Pepperoni: how many on the whole pizza? Tap to answer');
   const code = { key: 'code-topping:Zz', kind: 'code-topping', code: 'Zz', mode: 'codes' };
   assert.equal(notificationText(code, makeQuestion(code, data, { format: 'mc' }), data).body, "Zz: what's this topping? Tap to answer");
 });
