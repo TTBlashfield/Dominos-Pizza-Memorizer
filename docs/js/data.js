@@ -426,3 +426,37 @@ export function parseAmountInput(text) {
 export function sameAmount(a, b) {
   return isNum(a) && isNum(b) && Math.abs(a - b) < 1e-9;
 }
+
+// ---------- "what's on it" groups (how toppings go on at the makeline) ----------
+
+/** Display order and titles of the groups. */
+export const LAYER_GROUPS = [
+  { id: 'base', title: 'Sauce & cheese' },
+  { id: 'placed', title: 'Placed' },
+  { id: 'scatter', title: 'Scattered' },
+  { id: 'drizzle', title: 'Drizzle' },
+  { id: 'after', title: 'After the bake' },
+];
+
+/**
+ * Which group a layer belongs to: the first two build steps are the sauce and cheese, counted
+ * toppings (slices, pieces, per slice) are placed, gram toppings are scattered, lines are drizzled,
+ * and anything post-bake goes on after the oven.
+ */
+export function layerGroup(pizza, index) {
+  const layer = pizza.layers[index];
+  if (layer.stage === 'postbake') return 'after';
+  const st = steps(pizza).filter((s) => s.stage !== 'postbake');
+  const n = st.findIndex((s) => s.items.some((it) => it.index === index));
+  if (n === 0 || n === 1) return 'base';
+  if (layer.unit === 'lines') return 'drizzle';
+  if (layer.unit === 'slices' || layer.unit === 'pieces' || layer.perSlice) return 'placed';
+  return 'scatter';
+}
+
+/** [{ id, title, items: [{ index, layer }] }] in LAYER_GROUPS order, empty groups left out. */
+export function layerGroups(pizza) {
+  const by = new Map(LAYER_GROUPS.map((g) => [g.id, []]));
+  for (const index of buildOrder(pizza)) by.get(layerGroup(pizza, index)).push({ index, layer: pizza.layers[index] });
+  return LAYER_GROUPS.filter((g) => by.get(g.id).length).map((g) => ({ ...g, items: by.get(g.id) }));
+}

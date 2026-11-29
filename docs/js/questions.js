@@ -25,12 +25,17 @@ const NO_GRAMS = {
   rules: { blurb: 'Order, drizzles, what goes on what' },
 };
 const NO_PIZZA_CODES = { codes: { title: 'Topping codes', blurb: 'What each code means, both ways' } };
+const NO_ORDER = {
+  build: { blurb: 'Pick what goes on, then the counts' },
+  rules: { title: 'Toppings & rules', blurb: 'What goes on which pizza, drizzles, facts' },
+};
 
 export function modesFor(filters = {}) {
   return MODES.map((m) => ({
     ...m,
     ...(filters.grams === false ? NO_GRAMS[m.id] : null),
     ...(filters.pizzaCodes === false ? NO_PIZZA_CODES[m.id] : null),
+    ...(filters.order === false ? NO_ORDER[m.id] : null),
   }));
 }
 
@@ -61,6 +66,8 @@ export function effectiveFilters(data, saved = {}) {
     grams: saved.showGrams === true,
     // Pizza codes aren't quizzed unless switched on (topping codes are what's needed).
     pizzaCodes: saved.quizPizzaCodes === true,
+    // Build order isn't drilled unless switched on (what's on the pizza is what matters).
+    order: saved.quizOrder === true,
   };
 }
 
@@ -118,7 +125,7 @@ export function buildItems(data, filters) {
     if (p.base) add({ key: `base:${p.id}`, mode: 'rules', kind: 'base', pizzaId: p.id });
     if (p.placement) add({ key: `placement:${p.id}`, mode: countsMode, kind: 'placement', pizzaId: p.id });
     if (p.placement && withPlacement >= 2) add({ key: `placement-which:${p.id}`, mode: countsMode, kind: 'placement-which', pizzaId: p.id });
-    if (p.orderMatters) {
+    if (p.orderMatters && filters.order !== false) {
       const n = steps(p).length;
       for (let k = 1; k < n; k++) add({ key: `next:${p.id}:${k}`, mode: 'rules', kind: 'next', pizzaId: p.id, step: k });
     }
@@ -181,10 +188,10 @@ export function buildItems(data, filters) {
 }
 
 /** Items for one pizza (used by "Practise this pizza"), ignoring the size filter. */
-export function pizzaItems(data, pizzaId, mode, { grams = true, pizzaCodes = true } = {}) {
+export function pizzaItems(data, pizzaId, mode, { grams = true, pizzaCodes = true, order = true } = {}) {
   const p = pizzaById(data, pizzaId);
   if (!p) return [];
-  return buildItems(data, { ranges: [p.range], sizes: p.sizes, grams, pizzaCodes })
+  return buildItems(data, { ranges: [p.range], sizes: p.sizes, grams, pizzaCodes, order })
     .filter((it) => it.pizzaId === pizzaId && it.mode === mode);
 }
 
@@ -319,6 +326,8 @@ export function makeQuestion(item, data, ctx = {}) {
       return {
         kind: 'build', context, pizzaId: pizza.id, size: item.size, chips: buildChips(data, pizza, rng),
         grams: !ctx.filters || ctx.filters.grams !== false,
+        // Tap in build order only when order is being drilled and the card gives one.
+        ordered: pizza.orderMatters && !(ctx.filters && ctx.filters.order === false),
       };
 
     case 'portion': {

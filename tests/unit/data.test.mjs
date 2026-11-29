@@ -205,3 +205,23 @@ test('a limited pizza is on until the end of its last day, then drops out of the
   assert.equal(formatDay('2027-01-03'), '3 Jan 2027');
   assert.match(isoToday(new Date(2026, 10, 28)), /^2026-11-28$/);
 });
+
+test('toppings grouped the way they go on: sauce & cheese, placed, scattered, drizzle, after the bake', async () => {
+  const { layerGroups, layerGroup } = await import('../../docs/js/data.js');
+  const data = validateBuilds(fixture()).data;
+  const t1 = data.pizzas[0];
+  assert.deepEqual(layerGroups(t1).map((g) => [g.id, g.items.map((it) => it.layer.name)]), [
+    ['base', ['Pizza sauce', 'Cheese']],
+    ['placed', ['Pepperoni']],
+    ['scatter', ['Red onion', 'Extra cheese (on top)']],
+    ['after', ['Test drizzle']],
+  ]);
+  const t3 = data.pizzas[2];
+  assert.equal(layerGroup(t3, 1), 'base', 'Cheeky Little cheese');
+  assert.equal(layerGroup(t3, 2), 'placed', 'counted (slices)');
+  // A pre-bake drizzle measured in lines is its own group.
+  const d = fixture();
+  d.pizzas[1].layers.push({ seq: 4, code: 'Zz', name: 'Line drizzle', unit: 'lines', amounts: { S: 4, M: 6, L: 8 }, stage: 'prebake' });
+  const t2 = validateBuilds(d).data.pizzas[1];
+  assert.deepEqual(layerGroups(t2).map((g) => g.id), ['base', 'scatter', 'drizzle']);
+});

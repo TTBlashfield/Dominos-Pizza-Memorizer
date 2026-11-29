@@ -1,6 +1,6 @@
 // Quiz sessions and the renderers for each kind of question.
 import { getData, getProgress, recordAnswer } from '../store.js';
-import { buildOrder, layerTitle, parseAmountInput, sameAmount, shortSizeName, steps, unitWord, formatAmount } from '../data.js';
+import { buildOrder, layerTitle, parseAmountInput, sameAmount, shortSizeName, steps, unitWord, formatAmount, layerGroups } from '../data.js';
 import { makeQuestion, modeTitle, pizzaById, pizzaItems, countFor } from '../questions.js';
 import { buildSession, weakSpots, requeue, dayIndex } from '../srs.js';
 import { checkOrder, checkPicks } from '../order.js';
@@ -31,7 +31,7 @@ export function renderQuiz(mode, pizzaId) {
     list = buildSession(items, progress, today);
   } else if (pizzaId) {
     const p = pizzaById(data, pizzaId);
-    list = shuffle(pizzaItems(data, pizzaId, mode, { grams: filters.grams, pizzaCodes: filters.pizzaCodes }));
+    list = shuffle(pizzaItems(data, pizzaId, mode, { grams: filters.grams, pizzaCodes: filters.pizzaCodes, order: filters.order }));
     exit = `#/pizza/${encodeURIComponent(pizzaId)}`;
     if (p) title = `${modeTitle(mode, filters)} · ${p.code}`;
   } else if (['flash', 'build', 'portions', 'codes', 'rules'].includes(mode)) {
@@ -360,7 +360,7 @@ function renderFlash(q, ctx) {
   function reveal() {
     back.hidden = false;
     front.classList.add('flipped');
-    append(back, [buildView(data, pizza, q.size, { grams: state.filters().grams }), pizzaInfo(pizza, { facts: false })]);
+    append(back, [buildView(data, pizza, q.size, { grams: state.filters().grams, ordered: state.filters().order }), pizzaInfo(pizza, { facts: false })]);
     gradeButtons(ctx, (ok) => { ctx.done(ok); ctx.next(); });
     back.scrollIntoView({ block: 'start' });
   }
@@ -411,7 +411,7 @@ function renderBuild(q, ctx) {
   const data = ctx.data;
   const pizza = pizzaById(data, q.pizzaId);
   const size = q.size;
-  const ordered = pizza.orderMatters;
+  const ordered = q.ordered !== undefined ? q.ordered : pizza.orderMatters;
   const root = el('div', { class: 'buildit' });
   let tapped = [];
   let orderResult = null;
@@ -444,7 +444,7 @@ function renderBuild(q, ctx) {
       clearBtn.disabled = tapped.length === 0;
     };
     root.append(head(),
-      el('p', { class: 'ask', text: ordered ? 'Tap the toppings in build order. Sauce and cheese first.' : 'Which toppings go on? (Any order: the card gives no order.)' }),
+      el('p', { class: 'ask', text: ordered ? 'Tap the toppings in build order. Sauce and cheese first.' : 'What goes on it? Tap every topping (any order).' }),
       tray,
       el('h3', { class: 'palette-title', text: 'Toppings' }),
       palette);
@@ -546,7 +546,7 @@ function renderBuild(q, ctx) {
         el('span', { class: `rchip ${orderResult.correct ? 'ok' : 'bad'}`, text: `${ordered ? 'Order' : 'Toppings'} ${orderResult.correct ? '✓' : '✗'}` }),
         portions.length ? el('span', { class: `rchip ${amountsOk ? 'ok' : 'bad'}`, text: `${q.grams ? 'Portions' : 'Counts'} ${right}/${portions.length}` }) : null),
       decoys.length ? el('p', { class: 'missing' }, el('strong', { text: "Doesn't go on: " }), decoys.map((d) => d.name).join(', ')) : null,
-      buildView(data, pizza, size, { marks, grams: q.grams }),
+      buildView(data, pizza, size, { marks, grams: q.grams, ordered }),
       pizzaInfo(pizza, { facts: false })]);
     ctx.done(correct, { portions });
     ctx.footer.append(ctx.nextButton());
@@ -563,6 +563,13 @@ function chipLabel(chip) {
 
 /** Names only (amounts are asked next, so they're not shown yet). */
 function orderList(pizza, ordered) {
+  if (!ordered) {
+    return el('div', { class: 'order-list' }, layerGroups(pizza).map((g) => el('div', { class: 'order-group' },
+      el('span', { class: 'order-group-title', text: g.title }),
+      el('span', { class: 'order-names' }, g.items.map(({ layer }, k) => [
+        k ? el('span', { class: 'amp', text: ' · ' }) : null, codePill(layer.code), el('span', { text: layer.name }),
+      ])))));
+  }
   return el('ol', { class: 'order-list' }, steps(pizza).map((st) => el('li', null,
     ordered ? el('span', { class: 'step-n small', text: String(st.n) }) : null,
     el('span', { class: 'order-names' }, st.items.map(({ layer }, k) => [

@@ -105,7 +105,11 @@ function filtersCard(data) {
         el('button', {
           type: 'button', class: `chip${f.pizzaCodes ? ' on' : ''}`, 'aria-pressed': String(f.pizzaCodes),
           onclick: () => { updateSettings({ quizPizzaCodes: !f.pizzaCodes }); state.hooks.settingsChanged(); renderHome(); },
-        }, 'Pizza codes'))));
+        }, 'Pizza codes'),
+        el('button', {
+          type: 'button', class: `chip${f.order ? ' on' : ''}`, 'aria-pressed': String(f.order),
+          onclick: () => { updateSettings({ quizOrder: !f.order }); state.hooks.settingsChanged(); renderHome(); },
+        }, 'Build order'))));
 }
 
 function installHint() {

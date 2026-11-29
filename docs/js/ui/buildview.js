@@ -1,13 +1,14 @@
 // The build for one pizza at one size, as numbered steps. Used by the pizza page,
 // flashcard backs and the "Build it" answer.
-import { amountExtras, steps, formatAmount, formatNum } from '../data.js';
+import { amountExtras, steps, formatAmount, formatNum, layerGroups } from '../data.js';
 import { isNum } from '../util.js';
 import { amountNode, codePill, el, flagBox, noteLine } from './dom.js';
 
 /**
  * marks: optional Map(layerIndex -> { bad: bool, yours: string }) to highlight mistakes.
  */
-export function buildView(data, pizza, size, { marks = null, compact = false, grams = true } = {}) {
+export function buildView(data, pizza, size, { marks = null, compact = false, grams = true, ordered = true } = {}) {
+  if (!ordered) return groupedView(pizza, size, marks, grams, compact);
   const all = steps(pizza);
   const pre = all.filter((s) => s.stage !== 'postbake');
   const post = all.filter((s) => s.stage === 'postbake');
@@ -16,6 +17,14 @@ export function buildView(data, pizza, size, { marks = null, compact = false, gr
     post.length ? el('div', { class: 'after-bake' },
       el('h3', { class: 'after-bake-title', text: 'After the bake' }),
       el('ol', { class: 'build-steps' }, post.map((st) => stepNode(st, size, marks, grams)))) : null);
+}
+
+/** "What's on it": grouped the way it's built, no step numbers. */
+function groupedView(pizza, size, marks, grams, compact) {
+  return el('div', { class: `build build-grouped${compact ? ' build-compact' : ''}` },
+    layerGroups(pizza).map((g) => el('section', { class: `lgroup lgroup-${g.id}${g.id === 'after' ? ' after-bake' : ''}` },
+      el('h3', { class: `lgroup-title${g.id === 'after' ? ' after-bake-title' : ''}`, text: g.title }),
+      el('div', { class: 'step-layers' }, g.items.map(({ index, layer }) => layerNode(layer, index, size, marks, grams))))));
 }
 
 function stepNode(st, size, marks, grams) {

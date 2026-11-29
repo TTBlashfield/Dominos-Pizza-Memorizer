@@ -290,7 +290,10 @@ test('right-or-wrong claims are true about half the time and always say the real
 // ---------- new rule questions ----------
 
 test('what goes on next: the right answer is in the next step, no other next-step layer is a decoy', () => {
-  const items = buildItems(data, NO_GRAMS);
+  // Order drills are off by default ("what's on it" matters, not the order)...
+  assert.ok(!buildItems(data, NO_GRAMS).some((i) => i.kind === 'next'));
+  // ...and come back with the "Build order" chip.
+  const items = buildItems(data, { ...NO_GRAMS, order: true });
   assert.deepEqual(items.filter((i) => i.kind === 'next' && i.pizzaId === 'T1').map((i) => i.key), ['next:T1:1', 'next:T1:2', 'next:T1:3', 'next:T1:4']);
   assert.ok(!items.some((i) => i.key.startsWith('next:T3')), 'no order questions when the card gives no order');
   for (let seed = 1; seed <= 40; seed++) {
@@ -370,4 +373,14 @@ test('ended limited-time pizzas are not quizzed; current ones are', async () => 
   assert.ok(effectiveFilters(during, {}).ranges.includes('Christmas'));
   assert.ok(!keysAfter.some((k) => k.includes('X1')));
   assert.ok(!effectiveFilters(after, {}).ranges.includes('Christmas'));
+});
+
+test('Build it asks for order only when order is drilled and the card has one', () => {
+  const off = makeQuestion({ kind: 'build', pizzaId: 'T1', size: 'M' }, data, { filters: NO_GRAMS });
+  const on = makeQuestion({ kind: 'build', pizzaId: 'T1', size: 'M' }, data, { filters: { ...NO_GRAMS, order: true } });
+  const noOrderCard = makeQuestion({ kind: 'build', pizzaId: 'T3', size: 'ONE' }, data, { filters: { ...NO_GRAMS, order: true } });
+  assert.equal(off.ordered, false);
+  assert.equal(on.ordered, true);
+  assert.equal(noOrderCard.ordered, false);
+  assert.equal(modesFor(NO_GRAMS).find((m) => m.id === 'rules').title, 'Toppings & rules');
 });

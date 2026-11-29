@@ -7,7 +7,7 @@
  */
 'use strict';
 
-const VERSION = '1.4.1';
+const VERSION = '1.5.0';
 const SHELL_PREFIX = 'makeline-shell-';
 const SHELL_CACHE = SHELL_PREFIX + VERSION;
 

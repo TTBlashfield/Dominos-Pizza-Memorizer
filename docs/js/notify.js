@@ -82,7 +82,7 @@ export function notificationText(item, question, data) {
     case 'flash':
       return { title: `${pizzaTitle} (${pizza.code})`, body: 'Can you remember the whole build? Tap to check' };
     case 'build':
-      return { title: `${pizzaTitle} (${pizza.code})`, body: 'Build it: tap the toppings in order. Tap to start' };
+      return { title: `${pizzaTitle} (${pizza.code})`, body: q.ordered === false ? 'What goes on it, and how many? Tap to start' : 'Build it: tap the toppings in order. Tap to start' };
     case 'mc': {
       // A label (e.g. "Pizza code") wins over the pizza name, which might be the answer.
       const title = (q.context && q.context.label) || pizzaTitle || 'Makeline';

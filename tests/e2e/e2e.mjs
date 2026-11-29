@@ -30,6 +30,7 @@ const log = (msg) => console.log(`  ${String(++step).padStart(2)}. ${msg}`);
 // ---------- answer helpers (work out the right answer from the loaded file) ----------
 
 const GRAMS = process.env.GRAMS === '1'; // the app's default is grams off
+const ORDER = process.env.ORDER === '1'; // the app's default is build order off
 
 /** Which option labels are right for this question key (from the loaded file only). */
 function rightLabels(key) {
@@ -93,12 +94,14 @@ async function doBuild(page, key, { wrong = false } = {}) {
   const [, pid, size] = key.split(':');
   const p = pizza(pid);
   let order = buildOrder(p);
-  if (wrong && order.length > 2) order = [order[1], order[0], ...order.slice(2)];
+  if (wrong) order = order.slice(0, -1); // leave a topping off
   for (const i of order) {
     await page.locator('.palette').getByRole('button', { name: chipLabel(p.layers[i]), exact: true }).first().click();
   }
+  const orderedNow = (await page.getByRole('button', { name: /^Check (order|toppings)$/ }).innerText()) === 'Check order';
+  assert.equal(orderedNow, ORDER && p.orderMatters, 'order is only asked for when switched on');
   await page.getByRole('button', { name: /^Check (order|toppings)$/ }).click();
-  if (wrong && p.orderMatters) assert.ok(await page.locator('.tray-checked .mark-bad').count() > 0, 'wrong order is highlighted');
+  if (wrong) assert.ok(await page.locator('.missing').count() > 0, 'the missed topping is named');
   const asks = buildOrder(p).map((i) => ({ i, ask: countFor(p.layers[i], size, GRAMS) })).filter((a) => a.ask);
   if (!asks.length) {
     await page.getByRole('button', { name: 'See the build' }).click();
