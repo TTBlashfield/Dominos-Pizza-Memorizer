@@ -91,7 +91,8 @@ function multiRight(key) {
 const chipLabel = (l) => (l.code ? `${l.name} (${l.code})` : l.name);
 
 async function doBuild(page, key, { wrong = false } = {}) {
-  const [, pid, size] = key.split(':');
+  const [kind, pid, sizeFromKey] = key.split(':');
+  const picksOnly = kind === 'toppings'; // "What goes on it?": tap only, no counts
   const p = pizza(pid);
   let order = buildOrder(p);
   if (wrong) order = order.slice(0, -1); // leave a topping off
@@ -99,9 +100,16 @@ async function doBuild(page, key, { wrong = false } = {}) {
     await page.locator('.palette').getByRole('button', { name: chipLabel(p.layers[i]), exact: true }).first().click();
   }
   const orderedNow = (await page.getByRole('button', { name: /^Check (order|toppings)$/ }).innerText()) === 'Check order';
-  assert.equal(orderedNow, ORDER && p.orderMatters, 'order is only asked for when switched on');
+  assert.equal(orderedNow, !picksOnly && ORDER && p.orderMatters, 'order is only asked for when switched on');
   await page.getByRole('button', { name: /^Check (order|toppings)$/ }).click();
+  if (picksOnly) {
+    await page.locator(wrong ? '.fb-wrong' : '.fb-right').first().waitFor();
+    if (wrong) assert.ok(await page.locator('.layer-bad').count() > 0, 'the missed topping is highlighted');
+    assert.ok(await page.locator('.build').count() === 1, 'the whole pizza is shown after');
+    return;
+  }
   if (wrong) assert.ok(await page.locator('.missing').count() > 0, 'the missed topping is named');
+  const size = sizeFromKey;
   const asks = buildOrder(p).map((i) => ({ i, ask: countFor(p.layers[i], size, GRAMS) })).filter((a) => a.ask);
   if (!asks.length) {
     await page.getByRole('button', { name: 'See the build' }).click();
@@ -119,6 +127,22 @@ async function doBuild(page, key, { wrong = false } = {}) {
     assert.ok(await page.locator('.fb-wrong').count() === 1);
   } else {
     await page.locator('.fb-right').first().waitFor();
+  }
+}
+
+/** Every question about one pizza is followed by "What goes on it?" for that pizza (unless already right). */
+function checkFollowUps(seen) {
+  const WHOLE = /^(toppings|order|card|code-topping|code-topping-rev|slices|general|extracheese|postbake-which|has|range-sizes):/;
+  const right = new Set();
+  for (let i = 0; i < seen.length; i++) {
+    const k = seen[i];
+    if (k.startsWith('toppings:')) { right.add(k.split(':')[1]); continue; }
+    if (WHOLE.test(k + ':') || k === 'extracheese' || k === 'postbake-which') continue;
+    const pid = k.split(':')[1];
+    if (!pizza(pid)) continue;
+    const nextKey = seen[i + 1];
+    assert.ok(nextKey === `toppings:${pid}` || right.has(pid) || seen.slice(i + 1).includes(`toppings:${pid}`),
+      `after ${k}, "what goes on it?" for ${pid} (got ${nextKey})`);
   }
 }
 
@@ -315,6 +339,8 @@ async function run() {
     await page.locator('.quiz').waitFor();
     await shot('08-portions');
     seen = await playSession(page, { wrongFirst: true });
+    checkFollowUps(seen);
+    assert.ok(seen.some((k) => k.startsWith('toppings:')), '"what goes on it?" follow-ups happen');
     log(`Counts & placement: ${seen.length} questions (${[...new Set(seen.map((k) => k.split(':')[0]))].join(', ')}), no grams, miss shown with the right answer`);
 
     await page.goto(`${srv.url}#/quiz/codes`);
@@ -345,6 +371,9 @@ async function run() {
     await page.locator(`.quiz[data-key="${deepKey}"]`).waitFor();
     await shot('09-deeplink');
     await answer(page);
+    // The question about a pizza is followed by "What goes on it?" for that pizza.
+    await page.locator(`.quiz[data-key="toppings:${psPizza.id}"]`).waitFor();
+    await playSession(page);
     await page.getByRole('button', { name: '3 more?' }).click();
     seen = await playSession(page);
     assert.ok(seen.length >= 3, '3 more questions');

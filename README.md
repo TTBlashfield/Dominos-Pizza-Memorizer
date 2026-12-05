@@ -29,6 +29,10 @@ your progress. Push messages carry no build data either: your phone picks the qu
   many on the whole pizza, how many per slice, drizzle lines, and where they go) · Topping codes
   (both ways) · Toppings & rules (odd one out, "which of these have …?", slices per size,
   drizzles before or after the bake, what goes on after the bake, extra cheese, sizes, facts).
+- **"What goes on it?" after every pizza question.** Straight after any question about a pizza
+  (a count, placement, a drizzle…), you tap every topping that goes on that pizza. The chips
+  show each topping's code, so pizza names, toppings and codes are learned together. Once it's
+  right for a pizza it isn't asked again that round; a miss comes back.
 - **What's on it, not the order.** Pizza pages and flashcards list toppings the way they go on:
   sauce & cheese, placed (counted), scattered, drizzle, after the bake.
 - **Grams, pizza codes and build order are off by default.** The **Also quiz** chips on Home

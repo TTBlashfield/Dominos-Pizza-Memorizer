@@ -89,6 +89,7 @@ function runSession(cfg) {
     first: new Map(),
     missed: [],
     done: [],
+    toppingsRight: new Set(), // pizzas whose "what goes on it?" was answered right this round
   };
   show(s);
 }
@@ -141,7 +142,27 @@ function finish(s, entry, q, correct, extra) {
   if (!correct && entry.attempt < MAX_REPEATS) {
     s.queue = requeue(s.queue, s.pos, { item: entry.item, attempt: entry.attempt + 1 }, 3);
   }
+  addToppingsFollowUp(s, entry, correct);
   state.hooks.afterAnswer();
+}
+
+/**
+ * After a question about a pizza, ask "What goes on it?" for that pizza straight away
+ * (pizza name -> toppings -> codes). Not after Build it / flashcards (they already cover it),
+ * not again once it's been right this round, and never twice in the queue.
+ */
+const COVERS_WHOLE_PIZZA = new Set(['build', 'card', 'toppings']);
+function addToppingsFollowUp(s, entry, correct) {
+  const it = entry.item;
+  if (it.kind === 'toppings') {
+    if (correct) s.toppingsRight.add(it.pizzaId);
+    return;
+  }
+  if (!it.pizzaId || COVERS_WHOLE_PIZZA.has(it.kind) || s.toppingsRight.has(it.pizzaId)) return;
+  const pending = s.queue.slice(s.pos + 1).some((e) => e.item.kind === 'toppings' && e.item.pizzaId === it.pizzaId);
+  if (pending) return;
+  const follow = { item: { key: `toppings:${it.pizzaId}`, mode: 'build', kind: 'toppings', pizzaId: it.pizzaId, size: it.size }, attempt: 0, followUp: true };
+  s.queue.splice(s.pos + 1, 0, follow);
 }
 
 function answerText(q) {
@@ -443,17 +464,21 @@ function renderBuild(q, ctx) {
       checkBtn.disabled = tapped.length === 0;
       clearBtn.disabled = tapped.length === 0;
     };
-    root.append(head(),
-      el('p', { class: 'ask', text: ordered ? 'Tap the toppings in build order. Sauce and cheese first.' : 'What goes on it? Tap every topping (any order).' }),
+    append(root, [head(),
+      q.picksOnly
+        ? el('p', { class: 'ask ask-big', text: `What goes on a ${pizza.name}?` })
+        : el('p', { class: 'ask', text: ordered ? 'Tap the toppings in build order. Sauce and cheese first.' : 'What goes on it? Tap every topping (any order).' }),
+      q.picksOnly ? el('p', { class: 'muted', text: 'Tap every topping that goes on (any order).' }) : null,
       tray,
       el('h3', { class: 'palette-title', text: 'Toppings' }),
-      palette);
+      palette]);
     ctx.footer.append(clearBtn, checkBtn);
     draw();
   }
 
   function checkOrderNow() {
     orderResult = ordered ? checkOrder(pizza, tapped) : checkPicks(pizza, tapped);
+    if (q.picksOnly) { reveal(new Map()); return; } // "What goes on it?": no counts step
     clear(root);
     clear(ctx.footer);
     const tray = el('ol', { class: 'tray tray-checked', 'aria-label': 'Your build, marked' });
@@ -545,6 +570,7 @@ function renderBuild(q, ctx) {
       el('div', { class: 'result-chips' },
         el('span', { class: `rchip ${orderResult.correct ? 'ok' : 'bad'}`, text: `${ordered ? 'Order' : 'Toppings'} ${orderResult.correct ? '✓' : '✗'}` }),
         portions.length ? el('span', { class: `rchip ${amountsOk ? 'ok' : 'bad'}`, text: `${q.grams ? 'Portions' : 'Counts'} ${right}/${portions.length}` }) : null),
+      orderResult.missing.length ? el('p', { class: 'missing' }, el('strong', { text: 'You missed: ' }), orderResult.missing.map((i) => pizza.layers[i].name).join(', ')) : null,
       decoys.length ? el('p', { class: 'missing' }, el('strong', { text: "Doesn't go on: " }), decoys.map((d) => d.name).join(', ')) : null,
       buildView(data, pizza, size, { marks, grams: q.grams, ordered }),
       pizzaInfo(pizza, { facts: false })]);

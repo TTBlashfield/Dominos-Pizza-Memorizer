@@ -82,6 +82,7 @@ export function notificationText(item, question, data) {
     case 'flash':
       return { title: `${pizzaTitle} (${pizza.code})`, body: 'Can you remember the whole build? Tap to check' };
     case 'build':
+      if (q.picksOnly) return { title: pizza.name, body: 'What goes on it? Tap to answer' };
       return { title: `${pizzaTitle} (${pizza.code})`, body: q.ordered === false ? 'What goes on it, and how many? Tap to start' : 'Build it: tap the toppings in order. Tap to start' };
     case 'mc': {
       // A label (e.g. "Pizza code") wins over the pizza name, which might be the answer.

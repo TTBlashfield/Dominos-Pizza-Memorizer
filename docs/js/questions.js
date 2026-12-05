@@ -99,6 +99,8 @@ export function buildItems(data, filters) {
   const countsMode = filters.grams === false ? 'portions' : 'rules';
 
   for (const p of pizzas) {
+    // "What goes on a <pizza>?" (pizza name -> toppings and their codes).
+    if (p.sizes.some((k) => sizes.has(k))) add({ key: `toppings:${p.id}`, mode: 'build', kind: 'toppings', pizzaId: p.id });
     for (const s of p.sizes.filter((k) => sizes.has(k))) {
       add({ key: `card:${p.id}:${s}`, mode: 'flash', kind: 'card', pizzaId: p.id, size: s });
       add({ key: `order:${p.id}:${s}`, mode: 'build', kind: 'build', pizzaId: p.id, size: s });
@@ -329,6 +331,18 @@ export function makeQuestion(item, data, ctx = {}) {
         // Tap in build order only when order is being drilled and the card gives one.
         ordered: pizza.orderMatters && !(ctx.filters && ctx.filters.order === false),
       };
+
+    case 'toppings': {
+      // Tap what goes on (any order); the reveal shows the whole pizza with its counts.
+      const allowed = (ctx.filters && ctx.filters.sizes) || pizza.sizes;
+      const size = item.size && pizza.sizes.includes(item.size) ? item.size
+        : ['M', 'L', 'S', 'P', 'ONE'].find((k) => pizza.sizes.includes(k) && allowed.includes(k)) || pizza.sizes[0];
+      return {
+        kind: 'build', context: { size, pizzaId: pizza.id }, pizzaId: pizza.id, size,
+        chips: buildChips(data, pizza, rng), picksOnly: true, ordered: false,
+        grams: !ctx.filters || ctx.filters.grams !== false,
+      };
+    }
 
     case 'portion': {
       const answer = layer.amounts[item.size];

@@ -175,7 +175,7 @@ test('build chips: all layers plus 3–4 believable decoys from other pizzas', (
 });
 
 test('pizzaItems gives every size of one pizza', () => {
-  assert.deepEqual(pizzaItems(data, 'T2', 'build').map((i) => i.key), ['order:T2:S', 'order:T2:M', 'order:T2:L']);
+  assert.deepEqual(pizzaItems(data, 'T2', 'build').map((i) => i.key), ['toppings:T2', 'order:T2:S', 'order:T2:M', 'order:T2:L']);
 });
 
 
@@ -383,4 +383,18 @@ test('Build it asks for order only when order is drilled and the card has one', 
   assert.equal(on.ordered, true);
   assert.equal(noOrderCard.ordered, false);
   assert.equal(modesFor(NO_GRAMS).find((m) => m.id === 'rules').title, 'Toppings & rules');
+});
+
+test('"What goes on it?": one per pizza, tap-only (no order, no counts), reveal size from the question', () => {
+  const items = buildItems(data, NO_GRAMS);
+  assert.deepEqual(items.filter((i) => i.kind === 'toppings').map((i) => i.key), ['toppings:T1', 'toppings:T2', 'toppings:T3']);
+  const q = makeQuestion({ key: 'toppings:T1', kind: 'toppings', pizzaId: 'T1', size: 'L' }, data, { filters: NO_GRAMS });
+  assert.equal(q.kind, 'build');
+  assert.equal(q.picksOnly, true);
+  assert.equal(q.ordered, false);
+  assert.equal(q.size, 'L', 'follow-up keeps the size of the question before it');
+  assert.equal(q.chips.filter((c) => c.kind === 'layer').length, 6);
+  // On its own it picks a size the pizza has (medium first).
+  assert.equal(makeQuestion({ kind: 'toppings', pizzaId: 'T1' }, data, { filters: NO_GRAMS }).size, 'M');
+  assert.equal(makeQuestion({ kind: 'toppings', pizzaId: 'T3' }, data, { filters: NO_GRAMS }).size, 'ONE');
 });
