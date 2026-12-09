@@ -94,6 +94,8 @@ export function notificationText(item, question, data) {
       const name = q.subject ? (q.subject.name || q.subject.code) : null;
       return { title, body: name ? `${name}: ${lowerFirst(q.ask)} ${TAP}` : `${q.ask} ${TAP}` };
     }
+    case 'codepick':
+      return { title: 'Pizza codes', body: `${q.pizzaCode}: what's on it? Tap to answer` };
     case 'flip':
       return { title: pizzaTitle || (q.context && q.context.label) || 'Makeline', body: `${q.front} ${TAP}` };
     case 'multi':

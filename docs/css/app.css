@@ -521,3 +521,22 @@ code { font-family: var(--mono); font-size: 0.9em; background: var(--surface-2);
 .lgroup.after-bake .lgroup-title { color: var(--accent); text-transform: none; letter-spacing: 0; font-size: 1rem; }
 .order-group { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
 .order-group-title { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+
+/* code chart */
+.codechips { margin-top: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 8px; }
+.codechip {
+  min-height: 56px; border-radius: 12px; border: 2px solid var(--border); background: var(--surface);
+  font: 800 1.35rem var(--mono); cursor: pointer;
+}
+.codechip.on { border-color: var(--accent); background: var(--accent-soft); }
+.codechip.pick-right { border-color: var(--right); background: var(--right-bg); }
+.codechip.pick-wrong { border-color: var(--wrong); background: var(--wrong-bg); }
+.codechip.pick-missed { border-color: var(--right); border-style: dashed; }
+.codechip.pick-dim { opacity: 0.45; }
+.code-row { gap: 14px; }
+.chart-code { flex: none; min-width: 52px; font: 800 1.35rem var(--mono); color: var(--accent); }
+.chart-tops { font: 700 1.05rem var(--mono); }
+.code-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.code-cell { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; font-weight: 600; }
+.code-cell .code { min-width: 38px; }
+.viewseg-btn { font-size: 0.95rem; }

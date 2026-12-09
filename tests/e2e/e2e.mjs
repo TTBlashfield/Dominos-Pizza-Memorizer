@@ -9,7 +9,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { serve } from '../../scripts/serve.mjs';
-import { validateBuilds, buildOrder, formatAmount, formatNum, isExtraCheese, steps, shortSizeName } from '../../docs/js/data.js';
+import { validateBuilds, buildOrder, formatAmount, formatNum, isExtraCheese, steps, shortSizeName, chartPizzas } from '../../docs/js/data.js';
 import { countFor } from '../../docs/js/questions.js';
 import { quizGroups, sharedSections } from '../../docs/js/groups.js';
 
@@ -48,6 +48,10 @@ function rightLabels(key) {
     case 'next': return steps(pizza(p[0]))[+p[1]].items.map((it) => it.layer.name);
     case 'placement': return [pizza(p[0]).placement];
     case 'placement-which': return [pizza(p[0]).name];
+    case 'chart': return [chartPizzas(data).find((x) => x.code === p.join(':')).toppings.join(', ')];
+    case 'chart-rev': return [p.join(':')];
+    case 'mark': return [data.codeChart.marks.find((m) => m.mark === p.join(':')).meaning];
+    case 'mark-rev': return [p.join(':')];
     default: return null;
   }
 }
@@ -69,6 +73,7 @@ function typeValue(key) {
     case 'slices': return String(data.sizes.find((s) => s.key === p[0]).slices);
     case 'code-topping-rev': return p.join(':').toLowerCase(); // case doesn't matter
     case 'code-pizza-rev': return pizza(p[0]).code;
+    case 'chart-rev': return p.join(':');
     default: throw new Error(`no typed answer for ${key}`);
   }
 }
@@ -132,7 +137,7 @@ async function doBuild(page, key, { wrong = false } = {}) {
 
 /** Every question about one pizza is followed by "What goes on it?" for that pizza (unless already right). */
 function checkFollowUps(seen) {
-  const WHOLE = /^(toppings|order|card|code-topping|code-topping-rev|slices|general|extracheese|postbake-which|has|range-sizes):/;
+  const WHOLE = /^(toppings|order|card|code-topping|code-topping-rev|code-pizza|code-pizza-rev|chart|chart-rev|mark|mark-rev|slices|general|extracheese|postbake-which|has|range-sizes):/;
   const right = new Set();
   for (let i = 0; i < seen.length; i++) {
     const k = seen[i];
@@ -204,6 +209,13 @@ async function answer(page, { wrong = false } = {}) {
     await page.locator('.feedback').waitFor();
   } else if (kind === 'build') {
     await doBuild(page, key, { wrong });
+  } else if (kind === 'codepick') {
+    let codes = chartPizzas(data).find((x) => x.code === key.split(':').slice(1).join(':')).toppings;
+    if (wrong) codes = codes.slice(0, -1);
+    for (const c of codes) await page.getByRole('button', { name: `Code ${c}`, exact: true }).click();
+    await page.getByRole('button', { name: 'Check' }).click();
+    await page.locator(wrong ? '.fb-wrong' : '.fb-right').waitFor();
+    if (wrong) assert.match(await page.locator('.feedback').innerText(), /You missed/);
   } else {
     throw new Error(`unknown question kind ${kind}`);
   }
@@ -348,6 +360,12 @@ async function run() {
     assert.ok(seen.some((k) => k.startsWith('code-topping')) || seen.some((k) => k.startsWith('code-pizza')));
     log(`Codes: ${seen.length} questions (${[...new Set(seen.map((k) => k.split(':')[0]))].join(', ')})`);
 
+    await page.goto(`${srv.url}#/quiz/pizzacodes`);
+    seen = await playSession(page, { wrongFirst: true });
+    checkFollowUps(seen);
+    assert.ok(seen.every((k) => /^(code-pizza|code-pizza-rev|chart|chart-rev):/.test(k)), 'Pizza codes asks only pizza-code questions (no follow-ups)');
+    log(`Pizza codes: ${seen.length} questions (${[...new Set(seen.map((k) => k.split(':')[0]))].join(', ')}), codes only`);
+
     await page.goto(`${srv.url}#/quiz/rules`);
     seen = await playSession(page);
     log(`Placement & rules: ${seen.length} questions (${[...new Set(seen.map((k) => k.split(':')[0]))].join(', ')})`);
@@ -404,7 +422,7 @@ async function run() {
     // Shared toppings view: pizzas side by side by what they share.
     await page.goto(`${srv.url}#/browse`);
     await page.fill('.search', '');
-    await page.getByRole('tab', { name: 'Shared toppings' }).click();
+    await page.getByRole('tab', { name: 'Shared' }).click();
     const sections = sharedSections(data);
     await page.locator('.share-card').first().waitFor();
     if (sections.shared.length) {
@@ -415,7 +433,12 @@ async function run() {
     await shot('11b-shared');
     await page.reload();
     await page.locator('.share-card').first().waitFor();
-    assert.equal(await page.getByRole('tab', { name: 'Shared toppings' }).getAttribute('aria-selected'), 'true', 'view remembered');
+    assert.equal(await page.getByRole('tab', { name: 'Shared' }).getAttribute('aria-selected'), 'true', 'view remembered');
+    // Codes tab: the code charts as a study sheet.
+    await page.getByRole('tab', { name: 'Codes' }).click();
+    await page.locator('.code-grid').first().waitFor();
+    if (data.codeChart) assert.equal(await page.locator('.chart-code').count(), chartPizzas(data).length, 'every pizza on the chart is listed');
+    await shot('11c-codes');
     await page.getByRole('tab', { name: 'By range' }).click();
     log(`browse "Shared toppings": ${sections.base.length} sauce/cheese groups, ${sections.shared.length} shared toppings, ${sections.unique.length} one-pizza toppings`);
 

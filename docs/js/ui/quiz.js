@@ -31,10 +31,10 @@ export function renderQuiz(mode, pizzaId) {
     list = buildSession(items, progress, today);
   } else if (pizzaId) {
     const p = pizzaById(data, pizzaId);
-    list = shuffle(pizzaItems(data, pizzaId, mode, { grams: filters.grams, pizzaCodes: filters.pizzaCodes, order: filters.order }));
+    list = shuffle(pizzaItems(data, pizzaId, mode, { grams: filters.grams, order: filters.order }));
     exit = `#/pizza/${encodeURIComponent(pizzaId)}`;
     if (p) title = `${modeTitle(mode, filters)} · ${p.code}`;
-  } else if (['flash', 'build', 'portions', 'codes', 'rules'].includes(mode)) {
+  } else if (['flash', 'build', 'portions', 'codes', 'pizzacodes', 'rules'].includes(mode)) {
     list = buildSession(items.filter((it) => it.mode === mode), progress, today);
   } else {
     location.replace('#/');
@@ -151,7 +151,7 @@ function finish(s, entry, q, correct, extra) {
  * (pizza name -> toppings -> codes). Not after Build it / flashcards (they already cover it),
  * not again once it's been right this round, and never twice in the queue.
  */
-const COVERS_WHOLE_PIZZA = new Set(['build', 'card', 'toppings']);
+const COVERS_WHOLE_PIZZA = new Set(['build', 'card', 'toppings', 'code-pizza', 'code-pizza-rev']); // codes sections stay codes-only
 function addToppingsFollowUp(s, entry, correct) {
   const it = entry.item;
   if (it.kind === 'toppings') {
@@ -166,6 +166,7 @@ function addToppingsFollowUp(s, entry, correct) {
 }
 
 function answerText(q) {
+  if (q.kind === 'codepick') return q.answer.join(', ');
   if (q.kind === 'mc' || q.kind === 'type' || q.kind === 'tf') return q.answer;
   if (q.kind === 'flip') return q.back;
   if (q.kind === 'multi') return q.options.filter((o) => o.correct).map((o) => o.label).join(', ');
@@ -211,6 +212,7 @@ function summary(s) {
 }
 
 function missedPrompt(q) {
+  if (q.kind === 'codepick') return `${q.pizzaCode}: what's on it?`;
   if (q.kind === 'mc' || q.kind === 'type' || q.kind === 'tf') return `${q.subject ? `${q.subject.name || q.subject.code}: ` : ''}${q.ask}`;
   if (q.kind === 'flip') return q.front;
   if (q.kind === 'multi') return q.prompt;
@@ -353,6 +355,53 @@ function tfFeedback(q, ok) {
     el('div', { class: 'fb-head' }, el('span', { class: 'fb-mark', 'aria-hidden': 'true', text: ok ? '✓' : '✗' }), head),
     q.notes.map((n) => noteLine(n)),
     q.flags.map((f) => flagBox(f)));
+}
+
+/** "MD: what's on it?" with code-only chips (P, Mb, 2P...). Any order. */
+function renderCodePick(q, ctx) {
+  const chosen = new Set();
+  const feedback = el('div', { class: 'fb-slot', 'aria-live': 'polite' });
+  const chips = q.chips.map((c) => {
+    const b = el('button', {
+      type: 'button', class: 'codechip', 'aria-pressed': 'false', 'aria-label': `Code ${c}`,
+      onclick: () => {
+        if (b.disabled) return;
+        if (chosen.has(c)) chosen.delete(c); else chosen.add(c);
+        b.classList.toggle('on', chosen.has(c));
+        b.setAttribute('aria-pressed', String(chosen.has(c)));
+      },
+    }, c);
+    return b;
+  });
+  const check = () => {
+    const right = new Set(q.answer);
+    const missed = q.answer.filter((c) => !chosen.has(c));
+    const extra = [...chosen].filter((c) => !right.has(c));
+    const ok = !missed.length && !extra.length;
+    q.chips.forEach((c, i) => {
+      const b = chips[i];
+      b.disabled = true;
+      if (right.has(c) && chosen.has(c)) b.classList.add('pick-right');
+      else if (right.has(c)) b.classList.add('pick-missed');
+      else if (chosen.has(c)) b.classList.add('pick-wrong');
+      else b.classList.add('pick-dim');
+    });
+    const notes = [];
+    if (missed.length) notes.push(`You missed: ${missed.join(', ')}`);
+    if (extra.length) notes.push(`Not on it: ${extra.join(', ')}`);
+    if (q.name) notes.push(`${q.pizzaCode} is ${q.name}.`);
+    feedback.append(feedbackNode(ok, q.answer.join(', '), notes, [], ok ? `Right: ${q.answer.join(', ')}` : null));
+    ctx.done(ok);
+    clear(ctx.footer);
+    ctx.footer.append(ctx.nextButton());
+  };
+  ctx.footer.append(el('button', { type: 'button', class: 'btn btn-primary btn-big', onclick: check }, 'Check'));
+  return [
+    el('div', { class: 'q-top' }, contextLine(ctx.data, { label: 'Pizza codes' }),
+      el('div', { class: 'subject subject-big', text: q.pizzaCode }),
+      el('p', { class: 'ask', text: "What's on it? Tap the codes (any order)." }), feedback),
+    el('div', { class: 'codechips' }, chips),
+  ];
 }
 
 function renderFlip(q, ctx) {
@@ -605,4 +654,4 @@ function orderList(pizza, ordered) {
     st.stage === 'postbake' ? el('span', { class: 'tag-post', text: 'after the bake' }) : null)));
 }
 
-const RENDER = { mc: renderMc, type: renderType, tf: renderTf, flip: renderFlip, flash: renderFlash, multi: renderMulti, build: renderBuild };
+const RENDER = { mc: renderMc, type: renderType, tf: renderTf, flip: renderFlip, flash: renderFlash, multi: renderMulti, build: renderBuild, codepick: renderCodePick };

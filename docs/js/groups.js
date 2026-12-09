@@ -39,6 +39,13 @@ function usualAtStep(data, n, keyOf) {
   return best ? best[0] : null;
 }
 
+/** Codes of the usual sauce and cheese (the most common first and second build steps). */
+export function usualBaseCodes(data) {
+  const keyOf = makeKeyer(data);
+  return new Set([usualAtStep(data, 1, keyOf), usualAtStep(data, 2, keyOf)]
+    .filter((k) => k && k.startsWith('c:')).map((k) => k.slice(2)));
+}
+
 /**
  * Topping groups: { key, title, code, members: [{ pizzaId, layerIndex }] }, one member per pizza.
  * Extra-cheese layers are left out (they have their own group).

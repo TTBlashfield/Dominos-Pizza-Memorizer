@@ -3,6 +3,7 @@ import { getData, getSettings, updateSettings } from '../store.js';
 import { rangesIn, normName, shortSizeName, sizesIn, formatNum, unitWord, limitedLabel, hasEnded, isLimited, formatDay } from '../data.js';
 import { pizzaById } from '../questions.js';
 import { sharedSections, groupValue } from '../groups.js';
+import { chartPizzas } from '../data.js';
 import * as state from '../state.js';
 import { el, clear, screen, sizeBadge, codePill, icon } from './dom.js';
 import { buildView, pizzaInfo } from './buildview.js';
@@ -14,7 +15,7 @@ let sharedSize = null;
 export function renderBrowse() {
   const data = getData();
   const list = el('div', { class: 'browse-list' });
-  let view = getSettings().browseView === 'shared' ? 'shared' : 'range';
+  let view = ['shared', 'codes'].includes(getSettings().browseView) ? getSettings().browseView : 'range';
   const input = el('input', {
     type: 'search', class: 'search', placeholder: 'Search name, code or topping', 'aria-label': 'Search pizzas',
     autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search',
@@ -23,7 +24,7 @@ export function renderBrowse() {
   const viewSeg = el('div', { class: 'viewseg', role: 'tablist', 'aria-label': 'Group pizzas' });
   const drawSeg = () => {
     clear(viewSeg);
-    for (const [id, label] of [['range', 'By range'], ['shared', 'Shared toppings']]) {
+    for (const [id, label] of [['range', 'By range'], ['shared', 'Shared'], ['codes', 'Codes']]) {
       viewSeg.append(el('button', {
         type: 'button', role: 'tab', class: `viewseg-btn${view === id ? ' on' : ''}`, 'aria-selected': String(view === id),
         onclick: () => { view = id; updateSettings({ browseView: id }); drawSeg(); draw(); },
@@ -34,6 +35,7 @@ export function renderBrowse() {
     lastQuery = input.value;
     clear(list);
     if (view === 'shared') drawShared(state.activeData() || data, list, normName(input.value), draw);
+    else if (view === 'codes') drawCodes(data, list, normName(input.value));
     else drawRanges(data, list, normName(input.value), input.value);
   };
   input.addEventListener('input', draw);
@@ -67,6 +69,47 @@ function drawRanges(data, list, q, raw) {
       el('ul', { class: 'rows' }, pizzas.map((p) => pizzaRow(data, p)))));
   }
   if (!shown) list.append(el('p', { class: 'empty', text: `Nothing matches “${raw}”.` }));
+}
+
+/** The makeline code charts: pizza codes (what's on each, in codes) and topping codes. */
+function drawCodes(data, list, q) {
+  const hit = (...texts) => !q || texts.some((t) => t && normName(t).includes(q));
+  const chart = chartPizzas(data);
+  if (chart.length) {
+    const groups = [...new Set(chart.map((p) => p.group))];
+    for (const g of groups) {
+      const rows = chart.filter((p) => p.group === g && hit(p.code, p.name, p.toppings.join(' ')));
+      if (!rows.length) continue;
+      list.append(el('section', { class: 'group' },
+        el('h2', { class: 'group-title' }, `Pizza codes · ${g}`, el('span', { class: 'count', text: String(rows.length) })),
+        el('ul', { class: 'rows' }, rows.map((p) => el('li', null,
+          el(p.pizzaId ? 'a' : 'div', { class: 'row code-row', href: p.pizzaId ? `#/pizza/${encodeURIComponent(p.pizzaId)}` : null },
+            el('span', { class: 'chart-code', text: p.code }),
+            el('span', { class: 'row-main' },
+              el('span', { class: 'chart-tops', text: p.toppings.join(', ') }),
+              el('span', { class: 'muted small', text: p.name || 'Name not in your file' }))))))));
+    }
+  }
+  const marks = data.codeChart ? data.codeChart.marks : [];
+  if (marks.length && hit('portion marks', ...marks.map((m) => `${m.mark} ${m.meaning}`))) {
+    list.append(el('section', { class: 'group' },
+      el('h2', { class: 'group-title', text: 'Portion marks' }),
+      el('div', { class: 'code-grid' }, marks.map((m) => el('div', { class: 'code-cell' }, el('span', { class: 'code', text: m.mark }), el('span', { text: m.meaning }))))));
+  }
+  const tgroups = data.codeChart ? data.codeChart.toppingGroups : [];
+  const onChart = new Set(tgroups.flatMap((g) => g.codes.map((c) => c.code)));
+  const sections = [
+    ...tgroups.map((g) => ({ title: `Topping codes · ${g.name}`, codes: g.codes })),
+    { title: tgroups.length ? 'Other codes on the cards' : 'Topping codes', codes: Object.entries(data.toppingCodes).filter(([c]) => !onChart.has(c)).map(([code, name]) => ({ code, name })) },
+  ];
+  for (const sec of sections) {
+    const codes = sec.codes.filter((c) => hit(c.code, c.name));
+    if (!codes.length) continue;
+    list.append(el('section', { class: 'group' },
+      el('h2', { class: 'group-title' }, sec.title, el('span', { class: 'count', text: String(codes.length) })),
+      el('div', { class: 'code-grid' }, codes.map((c) => el('div', { class: 'code-cell' }, el('span', { class: 'code', text: c.code }), el('span', { text: data.toppingCodes[c.code] || c.name })))))) ;
+  }
+  if (!list.querySelector('.group')) list.append(el('p', { class: 'empty', text: 'Nothing matches that search.' }));
 }
 
 /** Pizzas side by side by what they share, with per-slice counts for one size. */

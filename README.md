@@ -27,16 +27,19 @@ your progress. Push messages carry no build data either: your phone picks the qu
   on one pizza. Matching "Which of these have …?" questions are in Placement & rules.
 - **Modes**: Flashcards · Build it (pick what goes on, then the counts) · Counts & placement (how
   many on the whole pizza, how many per slice, drizzle lines, and where they go) · Topping codes
-  (both ways) · Toppings & rules (odd one out, "which of these have …?", slices per size,
-  drizzles before or after the bake, what goes on after the bake, extra cheese, sizes, facts).
+  (both ways, plus the portion marks) · Pizza codes (codes only: what's on each pizza by tapping
+  code chips, which pizza a list of codes is, and code ↔ name) ·
+  Toppings & rules (odd one out, "which of these have …?", slices per size, drizzles before or
+  after the bake, what goes on after the bake, extra cheese, sizes, facts).
+- **Codes** tab in Browse: the pizza-code and topping-code charts as a study sheet.
 - **"What goes on it?" after every pizza question.** Straight after any question about a pizza
   (a count, placement, a drizzle…), you tap every topping that goes on that pizza. The chips
   show each topping's code, so pizza names, toppings and codes are learned together. Once it's
   right for a pizza it isn't asked again that round; a miss comes back.
 - **What's on it, not the order.** Pizza pages and flashcards list toppings the way they go on:
   sauce & cheese, placed (counted), scattered, drizzle, after the bake.
-- **Grams, pizza codes and build order are off by default.** The **Also quiz** chips on Home
-  turn them on (build order brings back numbered steps, tap-in-order and "what goes on next?").
+- **Grams and build order are off by default.** The **Also quiz** chips on Home turn them on
+  (build order brings back numbered steps, tap-in-order and "what goes on next?").
 - **Varied formats** so you can't just recognise the answer: each time a question comes up
   it may be multiple choice, typed on the number keypad, or "right or wrong?". Questions you
   know lean towards typing; new or missed ones lean towards multiple choice.
@@ -58,6 +61,19 @@ Give a pizza its own `range` (that's the section name) and the last day it's sol
 Limited-time sections come after the usual ranges. They have their own filter chip on Home
 and show "Limited time · until 3 Jan 2027" in Browse. After that day they drop out of quizzes
 and notifications on their own, and Browse marks them "Ended".
+
+## Code chart (optional)
+
+`builds.json` can carry the makeline code posters. Topping names given here replace the card
+names in the code quizzes, and pizzas on the chart that aren't in the file are still drilled by code:
+
+```json
+"codeChart": {
+  "marks": [{ "mark": "+", "meaning": "More" }, …],
+  "toppingGroups": [{ "name": "Sauce", "codes": [["X", "Pizza sauce"], …] }, …],
+  "pizzaGroups": [{ "name": "Meat", "pizzas": [{ "code": "AA", "toppings": ["+P", "O"] }, …] }, …]
+}
+```
 
 ## Quiz notifications
 

@@ -4,17 +4,18 @@
 // A "question" is built fresh each time an item is shown (options are re-shuffled).
 import {
   baseName, formatAmount, formatNum, isDrizzle, isExtraCheese, layerSig, layerTitle, normName,
-  rangesIn, shortSizeName, sizesIn, steps, unitWord,
+  rangesIn, shortSizeName, sizesIn, steps, unitWord, chartPizzas, splitMark, toppingGroupOf, markSymbols,
 } from './data.js';
 import { numericOptions, textOptions } from './distractors.js';
-import { quizGroups } from './groups.js';
+import { quizGroups, usualBaseCodes } from './groups.js';
 import { isNum, sample, shuffle } from './util.js';
 
 export const MODES = [
   { id: 'flash', title: 'Flashcards', blurb: 'See the pizza, recall the build' },
   { id: 'build', title: 'Build it', blurb: 'Tap the order, type the portions' },
   { id: 'portions', title: 'Quick-fire portions', blurb: 'Pick the right amount' },
-  { id: 'codes', title: 'Codes', blurb: 'Topping and pizza codes' },
+  { id: 'codes', title: 'Topping codes', blurb: 'What each code means, both ways' },
+  { id: 'pizzacodes', title: 'Pizza codes', blurb: "What's on each pizza, in codes" },
   { id: 'rules', title: 'Placement & rules', blurb: 'Per slice, drizzles, facts' },
 ];
 
@@ -24,7 +25,6 @@ const NO_GRAMS = {
   portions: { title: 'Counts & placement', blurb: 'How many, and where they go' },
   rules: { blurb: 'Order, drizzles, what goes on what' },
 };
-const NO_PIZZA_CODES = { codes: { title: 'Topping codes', blurb: 'What each code means, both ways' } };
 const NO_ORDER = {
   build: { blurb: 'Pick what goes on, then the counts' },
   rules: { title: 'Toppings & rules', blurb: 'What goes on which pizza, drizzles, facts' },
@@ -34,7 +34,6 @@ export function modesFor(filters = {}) {
   return MODES.map((m) => ({
     ...m,
     ...(filters.grams === false ? NO_GRAMS[m.id] : null),
-    ...(filters.pizzaCodes === false ? NO_PIZZA_CODES[m.id] : null),
     ...(filters.order === false ? NO_ORDER[m.id] : null),
   }));
 }
@@ -64,8 +63,6 @@ export function effectiveFilters(data, saved = {}) {
     sizes: sizes.length ? sizes : allSizes,
     // Gram amounts are off unless switched on (counts and placement matter most).
     grams: saved.showGrams === true,
-    // Pizza codes aren't quizzed unless switched on (topping codes are what's needed).
-    pizzaCodes: saved.quizPizzaCodes === true,
     // Build order isn't drilled unless switched on (what's on the pizza is what matters).
     order: saved.quizOrder === true,
   };
@@ -134,9 +131,9 @@ export function buildItems(data, filters) {
     if (data.pizzas.length >= 2 && new Set(p.layers.map((l) => baseName(l.name))).size >= 3) {
       add({ key: `noton:${p.id}`, mode: 'rules', kind: 'noton', pizzaId: p.id });
     }
-    if (data.pizzas.length >= 2 && filters.pizzaCodes !== false) {
-      add({ key: `code-pizza:${p.id}`, mode: 'codes', kind: 'code-pizza', pizzaId: p.id });
-      add({ key: `code-pizza-rev:${p.id}`, mode: 'codes', kind: 'code-pizza-rev', pizzaId: p.id });
+    if (data.pizzas.length >= 2) {
+      add({ key: `code-pizza:${p.id}`, mode: 'pizzacodes', kind: 'code-pizza', pizzaId: p.id });
+      add({ key: `code-pizza-rev:${p.id}`, mode: 'pizzacodes', kind: 'code-pizza-rev', pizzaId: p.id });
     }
   }
 
@@ -150,6 +147,26 @@ export function buildItems(data, filters) {
         add({ key: `code-topping:${code}`, mode: 'codes', kind: 'code-topping', code });
         add({ key: `code-topping-rev:${code}`, mode: 'codes', kind: 'code-topping-rev', code });
       }
+    }
+  }
+
+  // The makeline code chart: "MD: what's on it?" (codes only) and "which pizza is P, Nd?".
+  // Pizzas that are in the file follow the range filter; chart-only pizzas are always in.
+  const chart = chartPizzas(data);
+  if (chart.length >= 2) {
+    for (const cp of chart) {
+      const inFile = cp.pizzaId ? pizzaById(data, cp.pizzaId) : null;
+      if (inFile && !ranges.has(inFile.range)) continue;
+      add({ key: `chart:${cp.code}`, mode: 'pizzacodes', kind: 'chart', code: cp.code });
+      add({ key: `chart-rev:${cp.code}`, mode: 'pizzacodes', kind: 'chart-rev', code: cp.code });
+    }
+  }
+  // Portion marks (2 = extra, ~ = light, - = minus), with the topping codes.
+  const marks = data.codeChart ? data.codeChart.marks : [];
+  if (marks.length >= 2) {
+    for (const m of marks) {
+      add({ key: `mark:${m.mark}`, mode: 'codes', kind: 'mark', mark: m.mark });
+      add({ key: `mark-rev:${m.mark}`, mode: 'codes', kind: 'mark-rev', mark: m.mark });
     }
   }
 
@@ -190,10 +207,10 @@ export function buildItems(data, filters) {
 }
 
 /** Items for one pizza (used by "Practise this pizza"), ignoring the size filter. */
-export function pizzaItems(data, pizzaId, mode, { grams = true, pizzaCodes = true, order = true } = {}) {
+export function pizzaItems(data, pizzaId, mode, { grams = true, order = true } = {}) {
   const p = pizzaById(data, pizzaId);
   if (!p) return [];
-  return buildItems(data, { ranges: [p.range], sizes: p.sizes, grams, pizzaCodes, order })
+  return buildItems(data, { ranges: [p.range], sizes: p.sizes, grams, order })
     .filter((it) => it.pizzaId === pizzaId && it.mode === mode);
 }
 
@@ -309,6 +326,29 @@ export function buildChips(data, pizza, rng = Math.random) {
   return shuffle([...own, ...decoys], rng).map((c, i) => ({ ...c, id: `chip${i}` }));
 }
 
+/**
+ * Wrong-but-believable codes for a pizza on the code chart: the same topping with or without
+ * a portion mark in front, then codes from the most alike pizzas. Never the usual sauce or
+ * cheese (the chart leaves those out).
+ */
+export function codeDecoys(data, chart, cp, rng = Math.random) {
+  const own = new Set(cp.toppings);
+  const allCodes = new Set(chart.flatMap((x) => x.toppings));
+  const marks = markSymbols(data);
+  const base = usualBaseCodes(data);
+  const out = [];
+  const add = (c) => { if (c && !own.has(c) && !out.includes(c) && !base.has(c)) out.push(c); };
+  for (const t of shuffle(cp.toppings, rng)) {
+    const { mark, code } = splitMark(t, marks);
+    if (mark) add(code);
+    else for (const m of marks) if (allCodes.has(`${m}${code}`)) add(`${m}${code}`);
+  }
+  const shared = (x) => x.toppings.filter((t) => own.has(t)).length;
+  const alike = chart.filter((x) => x.code !== cp.code).sort((a, b) => shared(b) - shared(a) || (rng() - 0.5));
+  for (const x of alike) for (const t of shuffle(x.toppings, rng)) add(t);
+  return out.slice(0, 1).concat(shuffle(out.slice(1, 8), rng));
+}
+
 /** Build a question for an item. `ctx` = { rng, filters }. Returns null if the item no longer fits the data. */
 export function makeQuestion(item, data, ctx = {}) {
   const rng = ctx.rng || Math.random;
@@ -415,14 +455,16 @@ export function makeQuestion(item, data, ctx = {}) {
       if (!name) return null;
       const entries = Object.entries(data.toppingCodes).filter(([c, n]) => c !== item.code && normName(n) !== normName(name));
       const first = (x) => String(x).charAt(0).toLowerCase();
+      const grp = toppingGroupOf(data, item.code);
+      const sameGroup = (c) => grp && toppingGroupOf(data, c) === grp;
       if (item.kind === 'code-topping') {
-        const prefer = entries.filter(([c]) => first(c) === first(item.code)).map(([, n]) => n);
+        const prefer = entries.filter(([c]) => first(c) === first(item.code) || sameGroup(c)).map(([, n]) => n);
         return textQuestion({
           base: { context: { label: 'Topping code' }, subject: { code: item.code, big: true }, ask: "What's this topping?", notes: [], flags: [] },
           answer: name, labels: textOptions(name, entries.map(([, n]) => n), { rng, prefer }), rng, ctx,
         });
       }
-      const prefer = entries.filter(([c]) => first(c) === first(item.code) || first(c) === first(name)).map(([c]) => c);
+      const prefer = entries.filter(([c]) => first(c) === first(item.code) || first(c) === first(name) || sameGroup(c)).map(([c]) => c);
       return textQuestion({
         base: { context: { label: 'Topping code' }, subject: { name }, ask: "What's the code?", mono: true, notes: [], flags: [] },
         answer: item.code, labels: textOptions(item.code, entries.map(([c]) => c), { rng, prefer }), rng, ctx,
@@ -447,6 +489,61 @@ export function makeQuestion(item, data, ctx = {}) {
         base: { context: { label: 'Pizza code' }, subject: { name: pizza.name }, ask: "What's the code?", mono: true, notes: [], flags: [] },
         answer: pizza.code, labels: textOptions(pizza.code, others.map((q) => q.code), { rng, prefer }), rng, ctx,
         allowed: FORMATS,
+      });
+    }
+
+    case 'chart':
+    case 'chart-rev': {
+      const chart = chartPizzas(data);
+      const cp = chart.find((x) => x.code === item.code);
+      if (!cp) return null;
+      const list = (p) => p.toppings.join(', ');
+      const others = chart.filter((x) => x.code !== cp.code && list(x) !== list(cp));
+      // Most alike first: pizzas sharing the most codes.
+      const shared = (x) => x.toppings.filter((t) => cp.toppings.includes(t)).length;
+      const alike = [...others].sort((a, b) => shared(b) - shared(a));
+      const context = { label: cp.name ? `Pizza codes · ${cp.name}` : 'Pizza codes' };
+      if (item.kind === 'chart-rev') {
+        return textQuestion({
+          base: { context: { label: 'Pizza codes' }, subject: { name: list(cp) }, ask: 'Which pizza is this?', mono: true, notes: cp.name ? [`${cp.code} is ${cp.name}.`] : [], flags: [] },
+          answer: cp.code, labels: textOptions(cp.code, others.map((x) => x.code), { rng, prefer: alike.slice(0, 5).map((x) => x.code) }), rng, ctx,
+          allowed: FORMATS,
+        });
+      }
+      const decoys = codeDecoys(data, chart, cp, rng);
+      const asTf = ctx.format ? ctx.format === 'tf' : rng() < 0.3;
+      if (asTf && decoys.length) {
+        const truthful = rng() < 0.5;
+        let claim = cp.toppings;
+        if (!truthful) {
+          const swap = Math.floor(rng() * claim.length);
+          claim = claim.map((t, i) => (i === swap ? decoys[0] : t));
+        }
+        return {
+          kind: 'tf', context, subject: { code: cp.code, big: true }, ask: "What's on it?", mono: true,
+          claim: claim.join(', '), claimTrue: truthful, answer: list(cp), notes: [], flags: [],
+        };
+      }
+      return {
+        kind: 'codepick', context, pizzaCode: cp.code, name: cp.name, answer: [...cp.toppings],
+        chips: shuffle([...cp.toppings, ...decoys.slice(0, 3 + (rng() < 0.5 ? 1 : 0))], rng),
+      };
+    }
+
+    case 'mark':
+    case 'mark-rev': {
+      const marks = data.codeChart ? data.codeChart.marks : [];
+      const m = marks.find((x) => x.mark === item.mark);
+      if (!m) return null;
+      if (item.kind === 'mark') {
+        return textQuestion({
+          base: { context: { label: 'Portion marks' }, subject: { code: m.mark, big: true }, ask: 'What does this mean in front of a code?', notes: [], flags: [] },
+          answer: m.meaning, labels: shuffle(marks.map((x) => x.meaning), rng), rng, ctx,
+        });
+      }
+      return textQuestion({
+        base: { context: { label: 'Portion marks' }, subject: { name: m.meaning }, ask: 'Which mark goes in front of the code?', mono: true, notes: [], flags: [] },
+        answer: m.mark, labels: shuffle(marks.map((x) => x.mark), rng), rng, ctx,
       });
     }
 

@@ -210,6 +210,11 @@ export function validateBuilds(obj) {
     return { ok: false, errors: shown, warnings };
   }
 
+  const codeChart = readCodeChart(obj.codeChart, toppingCodes, err, warn);
+  if (errors.length) {
+    return { ok: false, errors: errors.slice(0, MAX_ERRORS), warnings };
+  }
+
   const data = {
     schema: SCHEMA,
     about: typeof obj.about === 'string' ? obj.about : '',
@@ -217,8 +222,66 @@ export function validateBuilds(obj) {
     toppingCodes,
     generalFacts,
     pizzas,
+    codeChart,
   };
   return { ok: true, data, errors: [], warnings, stats: computeStats(data) };
+}
+
+/** A code with one of the file's portion marks in front: ("+P", ["+"]) -> { mark: "+", code: "P" }. */
+export function splitMark(code, marks = []) {
+  const s = String(code);
+  const m = marks.find((x) => x && s.length > x.length && s.startsWith(x));
+  return m ? { mark: m, code: s.slice(m.length) } : { mark: '', code: s };
+}
+
+/** The portion-mark symbols listed in the file's code chart. */
+export const markSymbols = (data) => (data.codeChart ? data.codeChart.marks.map((m) => m.mark) : []);
+
+/**
+ * Optional makeline code chart (the "speciality pizzas" and "topping codes" posters):
+ *   { marks: [{ mark, meaning }],
+ *     toppingGroups: [{ name, codes: [[code, name], ...] }],
+ *     pizzaGroups: [{ name, pizzas: [{ code, toppings: [code, ...], name? }] }] }
+ */
+function readCodeChart(c, toppingCodes, err, warn) {
+  if (c === undefined || c === null) return null;
+  if (!isObj(c)) { err('"codeChart" must be an object.'); return null; }
+  const out = { marks: [], toppingGroups: [], pizzaGroups: [] };
+  for (const m of Array.isArray(c.marks) ? c.marks : []) {
+    if (isObj(m) && isStr(m.mark) && isStr(m.meaning)) out.marks.push({ mark: m.mark, meaning: m.meaning });
+    else warn('codeChart: a portion mark was skipped (it needs "mark" and "meaning").');
+  }
+  for (const g of Array.isArray(c.toppingGroups) ? c.toppingGroups : []) {
+    if (!isObj(g) || !isStr(g.name) || !Array.isArray(g.codes)) { err('codeChart: each topping group needs a "name" and "codes".'); continue; }
+    const codes = [];
+    for (const pair of g.codes) {
+      if (Array.isArray(pair) && isStr(pair[0]) && isStr(pair[1])) {
+        codes.push({ code: pair[0], name: pair[1] });
+        toppingCodes[pair[0]] = pair[1]; // the chart's name is the one to learn
+      } else err(`codeChart: topping group "${g.name}" has an entry that isn't [code, name].`);
+    }
+    out.toppingGroups.push({ name: g.name, codes });
+  }
+  const seen = new Set();
+  for (const g of Array.isArray(c.pizzaGroups) ? c.pizzaGroups : []) {
+    if (!isObj(g) || !isStr(g.name) || !Array.isArray(g.pizzas)) { err('codeChart: each pizza group needs a "name" and "pizzas".'); continue; }
+    const pizzas = [];
+    for (const p of g.pizzas) {
+      if (!isObj(p) || !isStr(p.code) || !Array.isArray(p.toppings) || !p.toppings.length || !p.toppings.every(isStr)) {
+        err(`codeChart: pizza group "${g.name}" has an entry without a "code" and a list of "toppings".`);
+        continue;
+      }
+      if (seen.has(p.code)) { err(`codeChart: pizza code "${p.code}" is listed twice.`); continue; }
+      seen.add(p.code);
+      for (const t of p.toppings) {
+        const marks = out.marks.map((m) => m.mark);
+        if (!toppingCodes[splitMark(t, marks).code] && !toppingCodes[t]) warn(`codeChart: ${p.code} uses "${t}", which isn't a known topping code.`);
+      }
+      pizzas.push({ code: p.code, toppings: [...p.toppings], name: isStr(p.name) ? p.name : null });
+    }
+    out.pizzaGroups.push({ name: g.name, pizzas });
+  }
+  return out;
 }
 
 function readNullableText(v, where, err) {
@@ -459,4 +522,26 @@ export function layerGroups(pizza) {
   const by = new Map(LAYER_GROUPS.map((g) => [g.id, []]));
   for (const index of buildOrder(pizza)) by.get(layerGroup(pizza, index)).push({ index, layer: pizza.layers[index] });
   return LAYER_GROUPS.filter((g) => by.get(g.id).length).map((g) => ({ ...g, items: by.get(g.id) }));
+}
+
+// ---------- code chart ----------
+
+/** Every pizza on the code chart: [{ code, toppings, name, group }], with names filled in from the file. */
+export function chartPizzas(data) {
+  if (!data.codeChart) return [];
+  const byCode = new Map(data.pizzas.map((p) => [p.code, p]));
+  return data.codeChart.pizzaGroups.flatMap((g) => g.pizzas.map((p) => ({
+    ...p,
+    group: g.name,
+    name: p.name || (byCode.get(p.code) ? byCode.get(p.code).name : null),
+    pizzaId: byCode.get(p.code) ? byCode.get(p.code).id : null,
+  })));
+}
+
+/** The topping-chart group a code is in ("Sauce", "Meat"...), or null. */
+export function toppingGroupOf(data, code) {
+  if (!data.codeChart) return null;
+  const base = splitMark(code, markSymbols(data)).code;
+  const g = data.codeChart.toppingGroups.find((x) => x.codes.some((c) => c.code === base));
+  return g ? g.name : null;
 }

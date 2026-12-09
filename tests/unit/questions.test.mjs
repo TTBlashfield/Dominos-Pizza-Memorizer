@@ -6,7 +6,7 @@ import { seededRng } from '../../docs/js/util.js';
 import { fixture, clone } from './helpers.mjs';
 
 const data = validateBuilds(fixture()).data;
-const ALL = effectiveFilters(data, { showGrams: true, quizPizzaCodes: true });
+const ALL = effectiveFilters(data, { showGrams: true });
 const NO_GRAMS = effectiveFilters(data, {});
 const MC = { format: 'mc' };
 
@@ -212,15 +212,110 @@ test('mode names follow the settings', () => {
   assert.equal(modesFor(NO_GRAMS).find((m) => m.id === 'portions').title, 'Counts & placement');
   assert.equal(modesFor(ALL).find((m) => m.id === 'portions').title, 'Quick-fire portions');
   assert.equal(modesFor(NO_GRAMS).find((m) => m.id === 'codes').title, 'Topping codes');
-  assert.equal(modesFor(ALL).find((m) => m.id === 'codes').title, 'Codes');
+  assert.equal(modesFor(NO_GRAMS).find((m) => m.id === 'pizzacodes').title, 'Pizza codes');
 });
 
-test('pizza codes are not quizzed by default; topping codes are', () => {
-  assert.equal(NO_GRAMS.pizzaCodes, false);
-  const keys = buildItems(data, NO_GRAMS).map((i) => i.key);
-  assert.ok(!keys.some((k) => k.startsWith('code-pizza')));
-  assert.ok(keys.includes('code-topping:Zz') && keys.includes('code-topping-rev:Zz'));
-  assert.ok(buildItems(data, { ...NO_GRAMS, pizzaCodes: true }).some((i) => i.key === 'code-pizza:T1'));
+test('topping codes and pizza codes are separate sections', () => {
+  const items = buildItems(data, NO_GRAMS);
+  const modeOf = (k) => items.find((i) => i.key === k).mode;
+  assert.equal(modeOf('code-topping:Zz'), 'codes');
+  assert.equal(modeOf('code-topping-rev:Zz'), 'codes');
+  assert.equal(modeOf('code-pizza:T1'), 'pizzacodes');
+  assert.equal(modeOf('code-pizza-rev:T1'), 'pizzacodes');
+});
+
+// ---------- the makeline code chart ----------
+
+function withChart() {
+  // Entirely made up: fake marks, codes and names.
+  const d = fixture();
+  d.toppingCodes.Qb = 'Test balls';
+  d.codeChart = {
+    marks: [{ mark: '+', meaning: 'More' }, { mark: '^', meaning: 'Less' }, { mark: '=', meaning: 'Same' }],
+    toppingGroups: [
+      { name: 'Sauce', codes: [['X', 'Pizza sauce'], ['Yy', 'Test butter']] },
+      { name: 'Meat', codes: [['P', 'Pepperoni'], ['Qb', 'Test balls']] },
+      { name: 'Veg', codes: [['O', 'Test onions']] },
+    ],
+    pizzaGroups: [
+      { name: 'Meat', pizzas: [
+        { code: 'T1', toppings: ['+C', 'P', 'O', 'Zz'] },
+        { code: 'ZZ', toppings: ['+P', 'Qb'] },
+        { code: 'YY', toppings: ['P', 'Qb', 'O'] },
+      ] },
+    ],
+  };
+  return validateBuilds(d).data;
+}
+
+test('code chart: names from the chart win, chart-only pizzas included, marks asked', () => {
+  const cd = withChart();
+  assert.equal(cd.toppingCodes.O, 'Test onions', 'the chart name replaces the card name');
+  assert.equal(cd.toppingCodes.Yy, 'Test butter', 'chart-only codes are added');
+  const keys = buildItems(cd, effectiveFilters(cd, {})).map((i) => i.key);
+  for (const k of ['chart:T1', 'chart:ZZ', 'chart-rev:YY', 'mark:+', 'mark-rev:^', 'code-topping:Yy']) assert.ok(keys.includes(k), k);
+  // A pizza in the file follows the range filter; chart-only ones don't.
+  const italianosOnly = buildItems(cd, { ...effectiveFilters(cd, {}), ranges: ['Italianos'] }).map((i) => i.key);
+  assert.ok(!italianosOnly.includes('chart:T1'));
+  assert.ok(italianosOnly.includes('chart:ZZ'));
+});
+
+test('"what\'s on it?" in codes: the chart list is the answer, decoys are believable', () => {
+  const cd = withChart();
+  for (let seed = 1; seed <= 30; seed++) {
+    const q = makeQuestion({ kind: 'chart', code: 'ZZ' }, cd, { format: 'mc', rng: seededRng(seed) });
+    assert.equal(q.kind, 'codepick');
+    assert.deepEqual(q.answer, ['+P', 'Qb']);
+    assert.equal(q.name, null, 'chart-only pizza has no name');
+    const decoys = q.chips.filter((c) => !q.answer.includes(c));
+    assert.ok(decoys.length >= 1 && decoys.length <= 4, `decoys: ${decoys}`);
+    assert.ok(decoys.includes('P'), 'the plain code is the tricky decoy for the marked one');
+    assert.ok(!decoys.includes('X') && !decoys.includes('C'), 'the usual sauce/cheese never offered');
+    assert.equal(new Set(q.chips).size, q.chips.length);
+  }
+  const named = makeQuestion({ kind: 'chart', code: 'T1' }, cd, { format: 'mc' });
+  assert.equal(named.name, 'Test Feast Supreme Deluxe');
+});
+
+test('code chart right-or-wrong and reverse', () => {
+  const cd = withChart();
+  let truths = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const q = makeQuestion({ kind: 'chart', code: 'YY' }, cd, { format: 'tf', rng: seededRng(seed) });
+    assert.equal(q.kind, 'tf');
+    assert.equal(q.answer, 'P, Qb, O');
+    assert.equal(q.claimTrue, q.claim === 'P, Qb, O');
+    if (q.claimTrue) truths++;
+  }
+  assert.ok(truths > 15 && truths < 45);
+  const r = makeQuestion({ kind: 'chart-rev', code: 'ZZ' }, cd, { format: 'mc', rng: seededRng(3) });
+  assert.equal(r.subject.name, '+P, Qb');
+  assert.equal(r.answer, 'ZZ');
+  assert.equal(r.options.filter((o) => o.correct).length, 1);
+  const t = makeQuestion({ kind: 'chart-rev', code: 'ZZ' }, cd, { format: 'type' });
+  assert.equal(t.kind, 'type');
+  assert.equal(t.value, 'ZZ');
+});
+
+test('portion marks both ways', () => {
+  const cd = withChart();
+  const a = makeQuestion({ kind: 'mark', mark: '^' }, cd, { format: 'mc' });
+  assert.equal(a.answer, 'Less');
+  assert.equal(a.options.length, 3);
+  const b = makeQuestion({ kind: 'mark-rev', mark: '+' }, cd, { format: 'mc' });
+  assert.equal(b.answer, '+');
+});
+
+test('codeChart validation: bad entries are reported, unknown codes warned', () => {
+  const d = fixture();
+  d.codeChart = { pizzaGroups: [{ name: 'Meat', pizzas: [{ code: 'AA', toppings: [] }, { code: 'BB', toppings: ['Qq'] }] }] };
+  const res = validateBuilds(d);
+  assert.equal(res.ok, false);
+  assert.match(res.errors.join(' '), /AA|list of "toppings"/);
+  d.codeChart.pizzaGroups[0].pizzas.shift();
+  const ok = validateBuilds(d);
+  assert.equal(ok.ok, true);
+  assert.ok(ok.warnings.some((w) => /Qq/.test(w)));
 });
 
 test('whole-pizza count questions say so', () => {
