@@ -7,7 +7,7 @@
  */
 'use strict';
 
-const VERSION = '1.7.0';
+const VERSION = '1.7.1';
 const SHELL_PREFIX = 'makeline-shell-';
 const SHELL_CACHE = SHELL_PREFIX + VERSION;
 
@@ -87,6 +87,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   const scope = new URL(self.registration.scope);
   if (!url.pathname.startsWith(scope.pathname)) return;
+  // pay/ is a separate app (Pay Tracker) with its own service worker.
+  if (url.pathname.startsWith(scope.pathname + 'pay/')) return;
 
   if (req.mode === 'navigate') {
     event.respondWith((async () => {
