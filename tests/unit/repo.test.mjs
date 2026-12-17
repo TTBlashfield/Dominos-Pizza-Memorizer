@@ -16,8 +16,8 @@ function walk(dir) {
   });
 }
 
-function shellFiles() {
-  const sw = read('sw.js');
+function shellFiles(swPath = 'sw.js') {
+  const sw = read(swPath);
   const block = /const SHELL_FILES = \[([\s\S]*?)\];/.exec(sw)[1];
   return [...block.matchAll(/'([^']+)'/g)].map((m) => m[1]);
 }
@@ -27,13 +27,40 @@ const NOT_CACHED = new Set(['sw.js', 'robots.txt', '.nojekyll']);
 test('every app file is in the offline cache list, and every listed file exists', () => {
   const listed = new Set(shellFiles());
   for (const f of walk(DOCS)) {
-    if (NOT_CACHED.has(f)) continue;
+    if (NOT_CACHED.has(f) || f.startsWith('pay/')) continue;
     assert.ok(listed.has(f), `${f} is missing from SHELL_FILES in sw.js (it would break offline)`);
   }
   for (const f of listed) {
     if (f === './') continue;
     assert.ok(existsSync(join(DOCS, f)), `sw.js lists ${f} but it doesn't exist`);
   }
+});
+
+test('Pay Tracker: every file is in its offline cache list, and versions match', () => {
+  const listed = new Set(shellFiles('pay/sw.js'));
+  for (const f of walk(join(DOCS, 'pay')).map((f) => f.slice('pay/'.length))) {
+    if (f === 'sw.js') continue;
+    assert.ok(listed.has(f), `pay/${f} is missing from SHELL_FILES in pay/sw.js`);
+  }
+  for (const f of listed) if (f !== './') assert.ok(existsSync(join(DOCS, 'pay', f)), `pay/sw.js lists ${f} but it doesn't exist`);
+  const sw = /const VERSION = '([^']+)'/.exec(read('pay/sw.js'))[1];
+  const app = /const VERSION = '([^']+)'/.exec(read('pay/js/app.js'))[1];
+  assert.equal(sw, app);
+});
+
+test('Makeline\'s service worker leaves pay/ to Pay Tracker', () => {
+  assert.match(read('sw.js'), /startsWith\(scope\.pathname \+ 'pay\/'\)\) return;/);
+});
+
+test('Pay Tracker page: noindex, CSP, manifest with existing icons', () => {
+  const html = read('pay/index.html');
+  assert.match(html, /<meta name="robots" content="noindex/);
+  assert.match(html, /Content-Security-Policy" content="default-src 'self'/);
+  assert.match(html, /<link rel="manifest" href="manifest.webmanifest">/);
+  const m = JSON.parse(read('pay/manifest.webmanifest'));
+  assert.equal(m.start_url, './');
+  assert.equal(m.scope, './');
+  for (const icon of m.icons) assert.ok(existsSync(join(DOCS, 'pay', icon.src)), icon.src);
 });
 
 test('the service worker and app versions match', () => {
