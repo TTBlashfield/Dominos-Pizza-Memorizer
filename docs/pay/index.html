@@ -4,29 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>Pay Tracker</title>
-  <meta name="description" content="Track your hours, check your payslips and see your tax at the end of the year. Everything stays on your device.">
+  <title>Pay Tracker has moved</title>
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#1e3a8a" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#16181d" media="(prefers-color-scheme: dark)">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Pay">
-  <meta name="application-name" content="Pay">
-  <meta name="format-detection" content="telephone=no">
-  <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/pay.css">
-  <script type="module" src="js/app.js"></script>
+  <link rel="stylesheet" href="moved.css">
+  <script src="moved.js" defer></script>
 </head>
 <body>
-  <div id="app">
-    <div class="boot" role="status">Loading Pay Tracker…</div>
-  </div>
-  <noscript><p class="boot">Pay Tracker needs JavaScript.</p></noscript>
+  <main>
+    <h1>Pay Tracker has moved</h1>
+    <p>It’s a separate app now, so it isn’t part of Makeline any more.</p>
+    <p>If you added it to your Home Screen, you can delete that icon.</p>
+    <section id="old-data" hidden>
+      <h2>Hours and payslips you saved here</h2>
+      <p>They’re still on this phone. Save them as a file to keep a copy, then delete them.</p>
+      <p class="buttons">
+        <button type="button" id="save">Save as a file</button>
+        <button type="button" id="delete">Delete from this phone</button>
+      </p>
+    </section>
+    <p id="status" role="status"></p>
+    <p><a href="../">Open Makeline</a></p>
+  </main>
 </body>
 </html>

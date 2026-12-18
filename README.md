@@ -117,30 +117,21 @@ GitHub turns off scheduled workflows in public repos after 60 days without activ
 that, the workflow re-enables itself through the GitHub API once a day (the 03:17 UTC run). If
 it's ever switched off anyway, open Actions → Quiz notifications → **Enable workflow**.
 
-## Pay Tracker (`/pay/`)
+## Pay Tracker (moved out)
 
-A second app on the same site, at `<your Pages address>/pay/`. It tracks the hours you work,
-works out what you should be paid, checks your payslips and, at the end of the tax year, whether
-you're owed tax back. Install it the same way (Safari → Share → Add to Home Screen from the
-`/pay/` page).
+Pay Tracker used to be a second app here, at `/pay/`. It's now a separate app, so `docs/pay/`
+only holds what's needed to retire the old copy:
 
-- **Hours**: copy the table of shifts from the Domino's hours page and paste it in. Pay Tracker
-  reads dates (`15/12/2025`, `Mon 15 Dec`, `2025-12-15`…), times (`17:00-23:30`, `5pm - 11pm`,
-  past midnight), breaks and hour totals, shows what it found, then adds them (shifts already
-  there are skipped). You can also add a shift by hand. **It can't sign in to the Domino's site
-  itself**: there's no public API, and it never asks for or keeps your Domino's password.
-- **Payslips**: shifts are grouped into pay periods (weekly, 2-weekly, 4-weekly or monthly). Enter
-  the hours, gross, tax and NI from each payslip and it flags any period paid less (or more)
-  than your hours × rate.
-- **Tax year** (6 April – 5 April): total pay, income tax due, tax taken, and whether you're
-  probably owed a refund (for example when you earn under the £12,570 allowance but tax was
-  taken). Uses England, Wales and NI rates, one job, a standard tax code. It's an estimate.
-- **Several people**: each person has their own hours, rates and payslips (switch at the top).
-- Rates have start dates, so a pay rise doesn't change older shifts.
+- `index.html`, `moved.css`, `moved.js`: a page saying it has moved. If the old app left hours
+  or payslips on the phone (browser storage, key `paytracker-v1`), it offers **Save as a file**
+  and **Delete from this phone**. Nothing is deleted unless you tap Delete.
+- `sw.js`: replaces the old app's service worker. The next time someone opens the old app, it
+  deletes the old offline copy (`paytracker-` caches only, never Makeline's), removes itself and
+  reloads, which shows the moved page. **Keep this file**: without it, phones that installed the
+  old app would keep showing it.
 
-Everything stays in the browser on your device (localStorage); nothing is sent anywhere. Use
-Settings → **Save backup file** now and then. Files: `docs/pay/`, sums in `docs/pay/js/pay.js`,
-tests in `tests/unit/pay.test.mjs`.
+Makeline's service worker skips `pay/`, so these always come from the network. Tests:
+`tests/unit/repo.test.mjs`.
 
 ## Updating the app
 
